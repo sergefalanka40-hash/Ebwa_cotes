@@ -50,3 +50,37 @@ table.mx{border-collapse:collapse;width:100%;min-width:520px;text-align:center;f
 table.mx th,table.mx td{border:1px solid var(--line);padding:7px 4px}
 table.mx th{background:var(--pri2);color:var(--pri);font-size:12px}
 table.mx td.tt{font-weight:800;background:var(--pri2)}
+/* Phase 2 : élèves et cotes */
+.chk{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:14px;color:var(--ink)!important;font-weight:600}
+.chk input{width:20px;height:20px}
+button.back{margin-bottom:10px}
+main.wide{max-width:1300px}
+.lft{text-align:left!important}
+table.el{border-collapse:collapse;width:100%;min-width:420px;font-size:15px}
+table.el th,table.el td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:center}
+table.el th{background:var(--pri2);color:var(--pri);font-size:12px}
+table.el td.n{color:var(--mut);width:40px}
+table.el td.ac{white-space:nowrap}
+table.el td.ac button{padding:6px 10px;min-height:36px;margin-left:4px}
+.ctools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0}
+.ctools button{padding:8px 14px;min-height:40px}
+.cmsg{font-size:14px;font-weight:600;color:var(--pri)}
+.cmsg.bad{color:var(--bad)}
+.wrap.grid{max-height:72vh;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+table.cg{border-collapse:separate;border-spacing:0;min-width:1000px;width:100%;font-size:15px;text-align:center}
+table.cg th,table.cg td{border-bottom:1px solid var(--line);padding:4px 3px;white-space:nowrap}
+table.cg thead th{position:sticky;top:0;background:var(--card);z-index:3;font-size:12px;color:var(--mut);padding:6px 3px;line-height:1.2}
+table.cg thead th small{display:block;font-weight:700;color:var(--ink);font-size:11px}
+table.cg thead th.s1{border-top:3px solid var(--pri)}
+table.cg thead th.s2{border-top:3px solid #c98a12}
+table.cg thead th.tt{background:var(--pri2)}
+table.cg td.nm,table.cg th.nm{position:sticky;left:0;background:var(--card);min-width:170px;max-width:210px;white-space:normal;z-index:2;border-right:1px solid var(--line)}
+table.cg thead th.nm{z-index:4}
+table.cg td.n{color:var(--mut);width:34px}
+table.cg td.t{background:var(--pri2);font-weight:800;min-width:48px}
+table.cg input{width:58px;padding:9px 2px;text-align:center;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font-size:16px}
+table.cg input.obs{width:150px;text-align:left;padding:9px 6px}
+table.cg input:focus{outline:2px solid var(--pri);background:var(--card)}
+table.cg input.low,table.cg td.low{color:var(--bad);font-weight:700}
+table.cg input.abs{color:var(--mut);font-style:italic;font-weight:700}
+table.cg input.err{border-color:var(--bad);background:rgba(198,47,38,.14)}
