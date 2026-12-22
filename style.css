@@ -84,3 +84,6 @@ table.cg input:focus{outline:2px solid var(--pri);background:var(--card)}
 table.cg input.low,table.cg td.low{color:var(--bad);font-weight:700}
 table.cg input.abs{color:var(--mut);font-style:italic;font-weight:700}
 table.cg input.err{border-color:var(--bad);background:rgba(198,47,38,.14)}
+/* v2.1 : en-tête façon fiche papier */
+.feuille h2.ft{text-align:center;margin:0 0 10px;font-size:18px;letter-spacing:1px}
+.ent{padding:5px 0;border-bottom:1px dotted var(--line);font-size:15px}

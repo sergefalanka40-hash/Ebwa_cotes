@@ -19,7 +19,8 @@
     catch (e) { return new Date(t).toISOString(); }
   }
   function toNum(v) { var n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : n; }
-  function sumMax(m) { var t1 = m.p1 + m.p2 + m.e1, t2 = m.p3 + m.p4 + m.e2; return { t1: t1, t2: t2, tg: t1 + t2 }; }
+  function sumMax(m, ex2) { var t1 = m.p1 + m.p2 + m.e1, t2 = m.p3 + m.p4 + (ex2 ? m.e2 : 0); return { t1: t1, t2: t2, tg: t1 + t2 }; }
+  var VERSION = 'v2.1';
 
   function h(tag, attrs) {
     var e = document.createElement(tag), k, v;
@@ -142,25 +143,37 @@
       if (l) { F.classe.value = l.classe || F.classe.value; F.annee.value = l.annee || F.annee.value; }
     });
 
-    var maxBox = h('div', { class: 'maxg' }), M = {};
+    var maxBox = h('div', { class: 'maxg' }), M = {}, e2w = null;
+    var ex = h('input', { type: 'checkbox' });
+    ex.checked = !!v.examen2;
     ['p1', 'p2', 'e1', 'p3', 'p4', 'e2'].forEach(function (k) {
       M[k] = h('input', { type: 'text', inputmode: 'decimal', value: String(v.maxima[k]) });
       M[k].addEventListener('input', refreshTot);
-      maxBox.append(h('div', null, h('label', { text: LAB[k] }), M[k]));
+      var wr = h('div', null, h('label', { text: LAB[k] }), M[k]);
+      if (k === 'e2') e2w = wr;
+      maxBox.append(wr);
     });
+    ex.addEventListener('change', function () { refreshTot(); });
     var tot = h('div', { class: 'tot' });
     function readMax() {
       var m = {}, ok = true;
-      Object.keys(M).forEach(function (k) { var n = toNum(M[k].value); if (n === null || n <= 0) ok = false; m[k] = n; });
+      Object.keys(M).forEach(function (k) { var n = toNum(M[k].value); if (k === 'e2' && !ex.checked && (n === null || n <= 0)) n = DEF_MAX.e2; if (n === null || n <= 0) ok = false; m[k] = n; });
       return ok ? m : null;
     }
     function refreshTot() {
       var m = readMax();
-      tot.textContent = m ? 'TOT1 = ' + sumMax(m).t1 + '   ·   TOT2 = ' + sumMax(m).t2 + '   ·   TG = ' + sumMax(m).tg
+      e2w.style.display = ex.checked ? '' : 'none';
+      tot.textContent = m ? 'TOT1 = ' + sumMax(m, ex.checked).t1 + '   ·   TOT2 = ' + sumMax(m, ex.checked).t2 + '   ·   TG = ' + sumMax(m, ex.checked).tg
         : 'Chaque maximum doit être un nombre supérieur à 0.';
     }
     refreshTot();
-    body.append(h('h3', { text: 'Maxima (modifiables)' }), maxBox, tot);
+    var dec = h('input', { type: 'checkbox' });
+    dec.checked = !!v.decimales;
+    refreshTot();
+    body.append(h('h3', { text: 'Maxima (modifiables)' }),
+      h('label', { class: 'chk' }, ex, ' Cette matière a un examen au 2e semestre'),
+      maxBox, tot,
+      h('label', { class: 'chk' }, dec, ' Autoriser les cotes décimales (ex : 7,5)'));
 
     modal(isNew ? 'Nouvelle fiche de cotation' : 'Modifier la fiche', body, [
       { label: 'Annuler' },
@@ -178,13 +191,31 @@
             var l = { id: uid(), nom: classe + ' · ' + annee, classe: classe, annee: annee, eleves: [], createdAt: now, updatedAt: now };
             await D.put('listes', l); listeId = l.id;
           }
-          await D.put('fiches', { id: uid(), cours: cours, classe: classe, annee: annee, etablissement: F.etab.value.trim(),
-            titulaire: F.tit.value.trim(), listeId: listeId, maxima: m, archive: false, createdAt: now, updatedAt: now });
+          var nf = { id: uid(), cours: cours, classe: classe, annee: annee, etablissement: F.etab.value.trim(),
+            titulaire: F.tit.value.trim(), listeId: listeId, maxima: m, examen2: ex.checked, decimales: dec.checked, archive: false, createdAt: now, updatedAt: now };
+          await D.put('fiches', nf);
+          await loadAll(); location.hash = '#/fiche/' + nf.id; await render(); toast('Fiche créée : importez ou ajoutez vos élèves');
+          return;
         } else {
-          var changed = Object.keys(m).some(function (k) { return m[k] !== f.maxima[k]; });
-          if (nbCotes > 0 && changed) throw new Error('Des cotes existent déjà : la modification des maxima sera contrôlée en Phase 2.');
+          if (nbCotes > 0) {
+            var recs = await D.byFiche(f.id), bad = [];
+            Object.keys(m).forEach(function (k) {
+              if (k === 'e2' && !ex.checked) return;
+              var n = recs.filter(function (r) { return typeof r[k] === 'number' && r[k] > m[k]; }).length;
+              if (n) bad.push(n + ' cote(s) dépassent le nouveau maximum de « ' + LAB[k] + ' »');
+            });
+            if (!dec.checked) {
+              var nd = recs.filter(function (r) { return Object.keys(m).some(function (k) { return typeof r[k] === 'number' && r[k] % 1 !== 0; }); }).length;
+              if (nd) bad.push(nd + ' élève(s) ont déjà des cotes décimales');
+            }
+            if (!ex.checked) {
+              var ne = recs.filter(function (r) { return r.e2 != null; }).length;
+              if (ne) bad.push(ne + ' élève(s) ont déjà une cote d\'examen du 2e semestre');
+            }
+            if (bad.length) throw new Error('Modification refusée, aucune cote n\'a été effacée : ' + bad.join(' ; ') + '. Corrigez d\'abord ces cotes.');
+          }
           f.cours = cours; f.classe = classe; f.annee = annee; f.etablissement = F.etab.value.trim();
-          f.titulaire = F.tit.value.trim(); f.maxima = m; f.updatedAt = now;
+          f.titulaire = F.tit.value.trim(); f.maxima = m; f.examen2 = ex.checked; f.decimales = dec.checked; f.updatedAt = now;
           if (nbCotes === 0) f.listeId = sel.value;
           await D.put('fiches', f);
         }
@@ -227,7 +258,7 @@
   /* ---------- vues ---------- */
   function header() {
     return h('header', null,
-      h('div', null, h('h1', { text: 'EBWA_COTES' }), h('p', { text: S.profil.etablissement })),
+      h('div', null, h('h1', { text: 'EBWA_COTES' }), h('p', { text: S.profil.etablissement + ' · ' + VERSION })),
       h('button', { class: 'ghost', type: 'button', onclick: profilForm, text: '👤 ' + (S.profil.nom || 'Mes infos') }));
   }
 
@@ -297,39 +328,374 @@
   }
 
   function viewFiche(f) {
-    var l = listeOf(f), t = sumMax(f.maxima);
+    var l = listeOf(f), ex2 = !!f.examen2, t = sumMax(f.maxima, ex2);
     function row(a, b) { return h('div', { class: 'kv' }, h('span', { text: a }), h('b', { text: b })); }
+    var heads = ['1ère P', '2ème P', 'EXAM', 'TOT'], vals = [f.maxima.p1, f.maxima.p2, f.maxima.e1, t.t1];
+    heads.push('3ème P', '4ème P'); vals.push(f.maxima.p3, f.maxima.p4);
+    if (ex2) { heads.push('EXAM'); vals.push(f.maxima.e2); }
+    heads.push('TOT', 'TG'); vals.push(t.t2, t.tg);
     var tbl = h('table', { class: 'mx' },
-      h('thead', null, h('tr', null, ['1ère P.', '2e P.', 'Examen', 'TOT1', '3e P.', '4e P.', 'Examen', 'TOT2', 'TG'].map(function (x) { return h('th', { text: x }); }))),
-      h('tbody', null, h('tr', null, [f.maxima.p1, f.maxima.p2, f.maxima.e1, t.t1, f.maxima.p3, f.maxima.p4, f.maxima.e2, t.t2, t.tg]
-        .map(function (x, i) { return h('td', { class: (i === 3 || i === 7 || i === 8) ? 'tt' : '', text: String(x) }); }))));
+      h('thead', null, h('tr', null, heads.map(function (x) { return h('th', { text: x }); }))),
+      h('tbody', null, h('tr', null, vals.map(function (x, i) { return h('td', { class: heads[i] === 'TOT' || heads[i] === 'TG' ? 'tt' : '', text: String(x) }); }))));
     return h('main', null,
-      h('button', { class: 'sec', type: 'button', text: '← Retour au tableau de bord', onclick: function () { location.hash = '#/'; } }),
+      backTo('← Retour à la fiche de cotation', '#/fiche/' + f.id),
       h('div', { class: 'card' },
-        h('h2', { text: f.cours }),
+        h('h2', { text: 'Paramètres — ' + f.cours }),
         row('Classe', f.classe), row('Année scolaire', f.annee), row('Établissement', f.etablissement || '—'),
         row('Titulaire', f.titulaire || '—'), row('Liste des élèves', l ? l.nom : '—'), row('Effectif', String(effectif(f))),
-        h('div', { class: 'acts' }, h('button', { class: 'sec', type: 'button', text: 'Modifier la fiche', onclick: function () { ficheForm(f); } }))),
-      h('div', { class: 'card' }, h('h3', { text: 'Maxima de la fiche' }), h('div', { class: 'wrap' }, tbl)),
-      h('div', { class: 'card note' }, h('b', { text: 'À venir (Phase 2) : ' }),
-        'gestion des élèves, importation Excel, saisie des cotes avec déplacement automatique du curseur, totaux, contrôles et coloration.'));
+        row('Examen au 2e semestre', ex2 ? 'Oui' : 'Non'), row('Cotes décimales', f.decimales ? 'Autorisées' : 'Non'),
+        h('div', { class: 'acts' },
+          h('button', { class: 'pri', type: 'button', text: '📝 Fiche de cotation', onclick: function () { location.hash = '#/fiche/' + f.id; } }),
+          h('button', { class: 'sec', type: 'button', text: '👥 Gérer les élèves', onclick: function () { location.hash = '#/fiche/' + f.id + '/eleves'; } }),
+          h('button', { class: 'sec', type: 'button', text: 'Modifier (maxima, examen…)', onclick: function () { ficheForm(f); } }))),
+      h('div', { class: 'card' }, h('h3', { text: 'Maxima de la fiche' }), h('div', { class: 'wrap' }, tbl)));
   }
 
+  /* ================= ÉLÈVES ================= */
+  function nomComplet(e) { return (e.nom + ' ' + (e.postnom || '')).trim(); }
+  function sexeNorm(v) {
+    v = norm(v);
+    if (/^(m|masculin|garcon|homme)$/.test(v)) return 'M';
+    if (/^(f|feminin|fille|femme)$/.test(v)) return 'F';
+    return '';
+  }
+  function cl(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
+
+  /* Lit un tableau de lignes (Excel) et en tire nom / post-nom / sexe. */
+  function parseListe(rows) {
+    rows = rows.map(function (r) { return r.map(cl); }).filter(function (r) { return r.some(Boolean); });
+    if (!rows.length) return [];
+    var iN = -1, iP = -1, iS = -1, hasH = false;
+    rows[0].map(norm).forEach(function (c, i) {
+      if (/^noms?.*post/.test(c)) { iN = i; hasH = true; }
+      else if (/post/.test(c)) { iP = i; hasH = true; }
+      else if (/^(sexe|genre)$/.test(c) || c === 's') { iS = i; hasH = true; }
+      else if (/^(noms?|eleves?|nom complet|noms? complets?)/.test(c)) { iN = i; hasH = true; }
+    });
+    var data = hasH ? rows.slice(1) : rows;
+    if (!data.length) return [];
+    var ncol = Math.max.apply(null, data.map(function (r) { return r.length; }));
+    if (iS < 0) {
+      for (var c = 0; c < ncol; c++) {
+        var vals = data.map(function (r) { return r[c] || ''; }).filter(Boolean);
+        if (vals.length && vals.every(function (x) { return /^[mfMF]$/.test(x); })) { iS = c; break; }
+      }
+    }
+    if (iN < 0) {
+      for (var d = 0; d < ncol; d++) {
+        if (d === iS || d === iP) continue;
+        var cnt = data.filter(function (r) { return r[d] && isNaN(Number(r[d].replace(',', '.'))); }).length;
+        if (cnt >= data.length / 2) { iN = d; break; }
+      }
+    }
+    if (iN < 0) return [];
+    return data.map(function (r) {
+      return { nom: cl(r[iN]), postnom: iP >= 0 ? cl(r[iP]) : '', sexe: iS >= 0 ? sexeNorm(r[iS]) : '' };
+    }).filter(function (x) { return x.nom && isNaN(Number(x.nom.replace(',', '.'))); });
+  }
+
+  async function addEleves(liste, items) {
+    var seen = {}, n = 0, dbl = 0;
+    liste.eleves.forEach(function (e) { seen[norm(nomComplet(e))] = 1; });
+    items.forEach(function (it) {
+      var key = norm(nomComplet(it));
+      if (!it.nom) return;
+      if (seen[key]) { dbl++; return; }
+      seen[key] = 1;
+      liste.eleves.push({ id: uid(), nom: it.nom, postnom: it.postnom || '', sexe: it.sexe || '' });
+      n++;
+    });
+    liste.updatedAt = Date.now();
+    await D.put('listes', liste);
+    return { ajoutes: n, doublons: dbl };
+  }
+
+  async function importBuffer(ficheId, buf) {
+    if (!window.XLSX) throw new Error('Le module Excel est introuvable (fichier xlsx.full.min.js manquant dans le dépôt).');
+    var f = S.fiches.find(function (x) { return x.id === ficheId; });
+    var wb = XLSX.read(buf, { type: 'array' });
+    var rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
+    var items = parseListe(rows);
+    if (!items.length) throw new Error('Aucun nom trouvé. Mettez les noms dans la première colonne du fichier.');
+    return addEleves(listeOf(f), items);
+  }
+
+  function eleveForm(f, l, e) {
+    var isNew = !e;
+    var nom = h('input', { type: 'text', value: e ? e.nom : '', placeholder: 'Nom' });
+    var post = h('input', { type: 'text', value: e ? e.postnom : '', placeholder: 'Post-nom' });
+    var sx = h('select', null, h('option', { value: '', text: '—' }), h('option', { value: 'M', text: 'M (garçon)' }), h('option', { value: 'F', text: 'F (fille)' }));
+    sx.value = e ? e.sexe : '';
+    modal(isNew ? 'Ajouter un élève' : 'Modifier l\'élève',
+      h('div', { class: 'form' }, h('label', { text: 'Nom' }), nom, h('label', { text: 'Post-nom' }), post, h('label', { text: 'Sexe' }), sx),
+      [{ label: 'Annuler' }, { label: isNew ? 'Ajouter' : 'Enregistrer', cls: 'pri', fn: async function () {
+        var n = cl(nom.value), p = cl(post.value);
+        if (!n) throw new Error('Le nom est obligatoire.');
+        var key = norm(n + ' ' + p);
+        if (l.eleves.some(function (x) { return x !== e && norm(nomComplet(x)) === key; })) throw new Error('Cet élève existe déjà dans la liste.');
+        if (isNew) l.eleves.push({ id: uid(), nom: n, postnom: p, sexe: sx.value });
+        else { e.nom = n; e.postnom = p; e.sexe = sx.value; }
+        l.updatedAt = Date.now();
+        await D.put('listes', l); await refresh(); toast(isNew ? 'Élève ajouté' : 'Élève modifié');
+      } }]);
+  }
+  function pasteForm(f, l) {
+    var ta = h('textarea', { placeholder: 'Un élève par ligne' });
+    modal('Coller une liste', h('div', { class: 'form' }, h('label', { text: 'Noms et post-noms (un élève par ligne)' }), ta), [
+      { label: 'Annuler' }, { label: 'Ajouter', cls: 'pri', fn: async function () {
+        var items = ta.value.split(/\n/).map(cl).filter(Boolean).map(function (x) { return { nom: x, postnom: '', sexe: '' }; });
+        if (!items.length) throw new Error('Collez au moins un nom.');
+        var r = await addEleves(l, items); await refresh();
+        toast(r.ajoutes + ' ajouté(s)' + (r.doublons ? ', ' + r.doublons + ' doublon(s) ignoré(s)' : ''));
+      } }]);
+  }
+  function deleteEleve(f, l, e) {
+    var used = S.fiches.filter(function (x) { return x.listeId === l.id; });
+    confirmBox('Supprimer l\'élève ?',
+      nomComplet(e) + ' sera retiré(e) de la liste et ses cotes seront supprimées' +
+      (used.length > 1 ? ' dans les ' + used.length + ' fiches qui utilisent cette liste.' : '.'),
+      'Supprimer', true, async function () {
+        l.eleves = l.eleves.filter(function (x) { return x.id !== e.id; });
+        l.updatedAt = Date.now();
+        await D.put('listes', l);
+        for (var i = 0; i < used.length; i++) await D.del('cotes', used[i].id + '|' + e.id);
+        await refresh(); toast('Élève supprimé');
+      });
+  }
+
+  function importControl(f) {
+    var file = h('input', { type: 'file', id: 'xlf', accept: '.xlsx,.xls,.csv' });
+    file.addEventListener('change', function () {
+      var fl = file.files[0]; if (!fl) return;
+      var rd = new FileReader();
+      rd.onload = async function () {
+        try {
+          var r = await importBuffer(f.id, rd.result);
+          await refresh();
+          toast(r.ajoutes + ' élève(s) importé(s)' + (r.doublons ? ', ' + r.doublons + ' doublon(s) ignoré(s)' : ''));
+        } catch (err) { toast(err.message); }
+        file.value = '';
+      };
+      rd.readAsArrayBuffer(fl);
+    });
+    return [h('label', { class: 'btn pri', for: 'xlf', text: '📥 Importer Excel' }), file];
+  }
+  function backTo(label, hash) { return h('button', { class: 'sec back', type: 'button', text: label, onclick: function () { location.hash = hash; } }); }
+
+  function viewEleves(f) {
+    var l = listeOf(f), q = '';
+    var used = S.fiches.filter(function (x) { return x.listeId === l.id; });
+    var imp = importControl(f);
+    var search = h('input', { type: 'search', class: 'search', placeholder: '🔎 Rechercher un élève' });
+    var holder = h('div', { class: 'wrap' });
+    function draw() {
+      var qq = norm(q);
+      holder.textContent = '';
+      if (!l.eleves.length) { holder.append(h('div', { class: 'empty', text: 'Aucun élève. Importez un fichier Excel ou ajoutez-les un par un.' })); return; }
+      var tb = h('tbody');
+      var shown = 0;
+      l.eleves.forEach(function (e, i) {
+        if (qq && norm(nomComplet(e)).indexOf(qq) < 0) return;
+        shown++;
+        tb.append(h('tr', null,
+          h('td', { class: 'n', text: String(i + 1) }), h('td', { class: 'lft', text: nomComplet(e) }), h('td', { text: e.sexe || '' }),
+          h('td', { class: 'ac' },
+            h('button', { class: 'sec', type: 'button', text: '✏️', 'aria-label': 'Modifier', onclick: function () { eleveForm(f, l, e); } }),
+            h('button', { class: 'danger', type: 'button', text: '✕', 'aria-label': 'Supprimer', onclick: function () { deleteEleve(f, l, e); } }))));
+      });
+      if (!shown) { holder.append(h('div', { class: 'empty', text: 'Aucun élève ne correspond.' })); return; }
+      holder.append(h('table', { class: 'el' },
+        h('thead', null, h('tr', null, h('th', { text: 'N°' }), h('th', { class: 'lft', text: 'NOMS ET POST-NOMS' }), h('th', { text: 'SEXE' }), h('th', { text: '' }))), tb));
+    }
+    search.addEventListener('input', function () { q = search.value; draw(); });
+    draw();
+    return h('main', null,
+      backTo('← Retour à la fiche de cotation', '#/fiche/' + f.id),
+      h('div', { class: 'card' },
+        h('h2', { text: 'Élèves — ' + f.classe }),
+        h('p', { class: 'hint', text: 'Effectif : ' + l.eleves.length + (used.length > 1 ? '. Liste commune à ' + used.length + ' fiches : ' + used.map(function (x) { return x.cours; }).join(', ') + '.' : '.') }),
+        h('div', { class: 'acts' },
+          h('button', { class: 'pri', type: 'button', text: '➕ Ajouter', onclick: function () { eleveForm(f, l, null); } }),
+          imp[0], imp[1],
+          h('button', { class: 'sec', type: 'button', text: '📋 Coller une liste', onclick: function () { pasteForm(f, l); } })),
+        h('p', { class: 'hint', text: 'Excel : une ligne par élève. Colonnes reconnues : Noms, Post-noms, Sexe (ou simplement les noms dans la première colonne).' })),
+      search, holder);
+  }
+
+  /* ================= COTES ================= */
+  var KS = ['p1', 'p2', 'e1', 'p3', 'p4', 'e2'];
+  function r2(x) { return Math.round(x * 100) / 100; }
+  function disp(v) { return v == null ? '' : String(v).replace('.', ','); }
+
+  /* Valide une saisie : renvoie {v} (null, 'ABS' ou nombre) ou {err}. */
+  function parseCote(txt, max, dec) {
+    var t = String(txt).trim();
+    if (t === '') return { v: null };
+    if (/^(abs|a)$/i.test(t)) return { v: 'ABS' };
+    t = t.replace(',', '.');
+    if (!/^-?\d+(\.\d+)?$/.test(t)) return { err: 'Saisissez un nombre (ou ABS).' };
+    var n = parseFloat(t);
+    if (n < 0) return { err: 'Une cote ne peut pas être négative.' };
+    if (n > max) return { err: 'Cote refusée : le maximum est ' + max + '.' };
+    if (!dec && n % 1 !== 0) return { err: 'Les cotes décimales ne sont pas autorisées pour cette fiche.' };
+    return { v: n };
+  }
+  /* Totaux : TOT1 = P1+P2+EX1 ; TOT2 = P3+P4+EX2 ; TG = TOT1+TOT2. Cases vides et ABS ne comptent pas. */
+  function totals(r, ex2) {
+    function g(a) { var s = 0, any = false; a.forEach(function (k) { if (typeof r[k] === 'number') { s += r[k]; any = true; } }); return any ? r2(s) : null; }
+    var t1 = g(['p1', 'p2', 'e1']), t2 = g(ex2 ? ['p3', 'p4', 'e2'] : ['p3', 'p4']);
+    return { t1: t1, t2: t2, tg: (t1 === null && t2 === null) ? null : r2((t1 || 0) + (t2 || 0)) };
+  }
+
+  async function viewCotes(f) {
+    var l = listeOf(f), els = l.eleves, R = {}, ex2 = !!f.examen2, sm = sumMax(f.maxima, ex2);
+    var K = ex2 ? KS : KS.filter(function (k) { return k !== 'e2'; });
+    (await D.byFiche(f.id)).forEach(function (r) { R[r.eleveId] = r; });
+    function rec(e) {
+      if (!R[e.id]) R[e.id] = { id: f.id + '|' + e.id, ficheId: f.id, eleveId: e.id, p1: null, p2: null, e1: null, p3: null, p4: null, e2: null, obs: '' };
+      return R[e.id];
+    }
+    function ent(a, b) { return h('div', { class: 'ent' }, h('b', { text: a + ' : ' }), b || '………………………'); }
+    var imp = importControl(f);
+    var main = h('main', { class: 'wide' }, backTo('← Tableau de bord', '#/'));
+    main.append(h('div', { class: 'card feuille' },
+      h('h2', { class: 'ft', text: 'FICHE DE COTATION' }),
+      ent('ÉCOLE', f.etablissement), ent('CLASSE', f.classe + ' — ' + f.annee), ent('COURS', f.cours), ent('TITULAIRE', f.titulaire),
+      h('div', { class: 'acts' },
+        imp[0], imp[1],
+        h('button', { class: 'pri', type: 'button', text: '➕ Ajouter un élève', onclick: function () { eleveForm(f, l, null); } }),
+        h('button', { class: 'sec', type: 'button', text: '📋 Coller une liste', onclick: function () { pasteForm(f, l); } }),
+        h('button', { class: 'sec', type: 'button', text: '👥 Gérer la liste', onclick: function () { location.hash = '#/fiche/' + f.id + '/eleves'; } }),
+        h('button', { class: 'sec', type: 'button', text: '⚙️ Paramètres', onclick: function () { location.hash = '#/fiche/' + f.id + '/infos'; } }))));
+    if (!els.length) {
+      main.append(h('div', { class: 'card empty' },
+        h('b', { text: 'La liste des élèves est vide.' }), h('br'),
+        'Appuyez sur « 📥 Importer Excel » pour charger vos élèves depuis un fichier, ou sur « ➕ Ajouter un élève ». Leurs numéros et leurs noms apparaîtront ici automatiquement, avec une case à remplir pour chaque cote.'));
+      return main;
+    }
+    main.append(h('p', { class: 'hint', text: els.length + ' élève(s). Entrée ou ↓ : élève suivant (même colonne). ↑ : élève précédent. ABS : absence. Cote en rouge : moins de la moitié du maximum.' }));
+    var msg = h('span', { class: 'cmsg' }), msgT = null, last = null;
+    function setMsg(t, err) {
+      msg.textContent = t; msg.className = 'cmsg' + (err ? ' bad' : '');
+      clearTimeout(msgT); msgT = setTimeout(function () { msg.textContent = ''; }, 4000);
+    }
+    var cols = {}; K.forEach(function (k) { cols[k] = []; });
+    var refs = [], obsIn = [];
+
+    function head(txt, mx, cls) { return h('th', { class: cls || '' }, txt, h('small', { text: 'MAX ' + mx })); }
+    var hr = [h('th', { text: 'N°' }), h('th', { class: 'lft nm', text: 'NOM & POST-NOM' }), h('th', { text: 'SEXE' }),
+      head('1ère P', f.maxima.p1, 's1'), head('2ème P', f.maxima.p2, 's1'), head('EXAM', f.maxima.e1, 's1'), head('TOT', sm.t1, 'tt'),
+      head('3ème P', f.maxima.p3, 's2'), head('4ème P', f.maxima.p4, 's2')];
+    if (ex2) hr.push(head('EXAM', f.maxima.e2, 's2'));
+    hr.push(head('TOT', sm.t2, 'tt'), head('TG', sm.tg, 'tt'), h('th', { text: 'OBS' }));
+    var thead = h('thead', null, h('tr', null, hr));
+
+    function updRow(i) {
+      var r = rec(els[i]), t = totals(r, ex2), ref = refs[i];
+      ref.t1.textContent = t.t1 === null ? '' : String(t.t1).replace('.', ',');
+      ref.t2.textContent = t.t2 === null ? '' : String(t.t2).replace('.', ',');
+      ref.tg.textContent = t.tg === null ? '' : String(t.tg).replace('.', ',');
+      ref.t1.classList.toggle('low', t.t1 !== null && t.t1 < sm.t1 / 2);
+      ref.t2.classList.toggle('low', t.t2 !== null && t.t2 < sm.t2 / 2);
+      ref.tg.classList.toggle('low', t.tg !== null && t.tg < sm.tg / 2);
+      K.forEach(function (k) {
+        var inp = cols[k][i], v = r[k];
+        inp.classList.toggle('low', typeof v === 'number' && v < f.maxima[k] / 2);
+        inp.classList.toggle('abs', v === 'ABS');
+      });
+    }
+
+    var tb = h('tbody');
+    els.forEach(function (e, i) {
+      var r = rec(e), ref = {};
+      var cells = [h('td', { class: 'n', text: String(i + 1) }), h('td', { class: 'lft nm', text: nomComplet(e) }), h('td', { text: e.sexe || '' })];
+      function cote(k) {
+        var inp = h('input', { type: 'text', inputmode: f.decimales ? 'decimal' : 'numeric', enterkeyhint: 'next', autocomplete: 'off',
+          value: disp(r[k]), 'data-i': String(i), 'data-k': k, 'aria-label': LAB[k] + ' — ' + nomComplet(e) });
+        cols[k].push(inp); return h('td', null, inp);
+      }
+      function tot(n) { ref[n] = h('td', { class: 't' }); return ref[n]; }
+      cells.push(cote('p1'), cote('p2'), cote('e1'), tot('t1'), cote('p3'), cote('p4'));
+      if (ex2) cells.push(cote('e2'));
+      cells.push(tot('t2'), tot('tg'));
+      var o = h('input', { type: 'text', class: 'obs', value: r.obs || '', autocomplete: 'off', 'data-i': String(i), 'data-k': 'obs', 'aria-label': 'Observation — ' + nomComplet(e) });
+      obsIn.push(o); cells.push(h('td', null, o));
+      refs.push(ref); tb.append(h('tr', null, cells));
+    });
+    els.forEach(function (e, i) { updRow(i); });
+
+    function save(r) { return D.put('cotes', r).catch(function () { setMsg('Erreur de sauvegarde sur cet appareil.', true); }); }
+
+    /* Valide et enregistre une case. Renvoie false si la saisie est refusée (l'ancienne cote valide est conservée). */
+    function commit(inp) {
+      var k = inp.dataset.k, i = +inp.dataset.i, r = rec(els[i]);
+      if (k === 'obs') { if (r.obs !== inp.value) { r.obs = inp.value; save(r); } return true; }
+      if (inp.value.trim() === disp(r[k])) { inp.classList.remove('err'); return true; }
+      var res = parseCote(inp.value, f.maxima[k], f.decimales);
+      if (res.err) { inp.classList.add('err'); setMsg(nomComplet(els[i]) + ' : ' + res.err, true); return false; }
+      r[k] = res.v; inp.value = disp(res.v); inp.classList.remove('err');
+      save(r); updRow(i); return true;
+    }
+    function go(k, i) {
+      var arr = k === 'obs' ? obsIn : cols[k];
+      if (i >= arr.length) { setMsg('✔ Dernier élève atteint.'); return; }
+      if (i < 0) return;
+      arr[i].focus();
+    }
+
+    tb.addEventListener('keydown', function (ev) {
+      var t = ev.target, k = t.dataset && t.dataset.k; if (!k) return;
+      var i = +t.dataset.i;
+      if (ev.key === 'Enter' || ev.keyCode === 13 || ev.key === 'ArrowDown') {
+        ev.preventDefault();
+        if (commit(t)) go(k, i + 1); else t.select();
+      } else if (ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        if (commit(t)) go(k, i - 1); else t.select();
+      }
+    });
+    tb.addEventListener('focusin', function (ev) { var t = ev.target; if (t.dataset && t.dataset.k) { last = t; setTimeout(function () { try { t.select(); } catch (e) { } }, 0); } });
+    tb.addEventListener('focusout', function (ev) {
+      var t = ev.target; if (!t.dataset || !t.dataset.k) return;
+      if (!commit(t) && t.dataset.k !== 'obs') { t.value = disp(rec(els[+t.dataset.i])[t.dataset.k]); t.classList.remove('err'); }
+    });
+
+    function tool(txt, fn) {
+      return h('button', { class: 'sec', type: 'button', text: txt, onmousedown: function (e) { e.preventDefault(); }, onclick: fn });
+    }
+    var bar = h('div', { class: 'ctools' },
+      tool('ABS', function () {
+        if (!last || last.dataset.k === 'obs') { setMsg('Touchez d\'abord une case de cote.', true); return; }
+        last.value = 'ABS'; if (commit(last)) go(last.dataset.k, +last.dataset.i + 1);
+      }),
+      tool('Effacer la case', function () {
+        if (!last || last.dataset.k === 'obs') { setMsg('Touchez d\'abord une case de cote.', true); return; }
+        last.value = ''; commit(last);
+      }), msg);
+    main.append(bar, h('div', { class: 'wrap grid' }, h('table', { class: 'cg' }, thead, tb)));
+    return main;
+  }
+
+  var renderTk = 0, lastHash = null;
   async function render() {
+    var tk = ++renderTk;
     var app = document.getElementById('app');
-    var m = /^#\/fiche\/(.+)$/.exec(location.hash);
-    app.textContent = '';
-    app.append(header());
+    var m = /^#\/fiche\/([^/]+)(?:\/(eleves|cotes|infos))?$/.exec(location.hash);
+    var view = null;
     if (m) {
       var f = S.fiches.find(function (x) { return x.id === m[1]; });
-      if (f) { app.append(viewFiche(f)); window.scrollTo(0, 0); return; }
-      location.hash = '#/';
-    }
-    app.append(viewDashboard());
+      if (f) view = m[2] === 'eleves' ? viewEleves(f) : m[2] === 'infos' ? viewFiche(f) : await viewCotes(f);
+      else { location.hash = '#/'; return; }
+    } else view = viewDashboard();
+    if (tk !== renderTk) return;
+    app.textContent = '';
+    app.append(header(), view);
+    if (lastHash !== location.hash) { window.scrollTo(0, 0); lastHash = location.hash; }
   }
 
   /* ---------- démarrage ---------- */
-  window.EBWA = { refresh: refresh, state: S };
+  window.EBWA = { refresh: refresh, state: S, parseListe: parseListe, parseCote: parseCote, totals: totals,
+    importBuffer: importBuffer, addEleves: addEleves, sumMax: sumMax };
   async function start() {
     try {
       await D.open();
