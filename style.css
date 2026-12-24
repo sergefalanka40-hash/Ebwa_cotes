@@ -143,3 +143,22 @@ main.apropos{max-width:960px;padding:0}
 .apropos a{color:var(--pri)}
 .apropos .retour{position:sticky;bottom:0;background:var(--bg);padding:8px 12px}
 .apropos .retour button{width:100%;margin:0}
+
+/* Menu ☰ et thèmes de couleur */
+header .titre{flex:1;min-width:0}
+button.burger{background:transparent;color:#fff;font-size:24px;padding:0;min-width:44px;margin-left:-8px}
+.tiroir-fond{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:40}
+.tiroir{width:min(75vw,280px);height:100%;background:var(--card);padding:12px 8px}
+.tiroir button{display:block;width:100%;text-align:left;background:transparent;color:var(--ink);font-size:17px}
+.themes button{display:flex;align-items:center;gap:12px;width:100%;margin-top:8px}
+.themes i{width:22px;height:22px;border-radius:50%}
+:root[data-couleur="bleu"]{--pri:#1558a8;--pri2:#e3edf9}
+:root[data-couleur="violet"]{--pri:#6b3fa0;--pri2:#efe8f8}
+:root[data-couleur="bordeaux"]{--pri:#8e2842;--pri2:#f8e6eb}
+:root[data-couleur="ardoise"]{--pri:#42525f;--pri2:#e8ecef}
+@media (prefers-color-scheme:dark){
+:root[data-couleur="bleu"]{--pri:#5b9fe8;--pri2:#1e2d40}
+:root[data-couleur="violet"]{--pri:#a988d8;--pri2:#2c2540}
+:root[data-couleur="bordeaux"]{--pri:#e0758f;--pri2:#3b222a}
+:root[data-couleur="ardoise"]{--pri:#93a9ba;--pri2:#263038}
+}

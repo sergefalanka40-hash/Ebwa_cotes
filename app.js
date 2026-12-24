@@ -260,10 +260,43 @@
       });
   }
 
+  /* ---------- menu ☰ et thèmes de couleur ---------- */
+  var THEMES = [['vert', 'Vert', '#0f6b4f'], ['bleu', 'Bleu', '#1558a8'], ['violet', 'Violet', '#6b3fa0'], ['bordeaux', 'Bordeaux', '#8e2842'], ['ardoise', 'Gris ardoise', '#42525f']];
+  function themeActuel() { try { return localStorage.getItem('ebwa-couleur') || 'vert'; } catch (e) { return 'vert'; } }
+  function appliquerTheme(id) {
+    var t = THEMES.find(function (x) { return x[0] === id; }) || THEMES[0];
+    document.documentElement.setAttribute('data-couleur', t[0]);
+    var mt = document.querySelector('meta[name="theme-color"]'); if (mt) mt.setAttribute('content', t[2]);
+    try { localStorage.setItem('ebwa-couleur', t[0]); } catch (e) { }
+  }
+  function themeMenu() {
+    var box = h('div', { class: 'themes' });
+    function dessiner() {
+      box.textContent = '';
+      THEMES.forEach(function (t) {
+        var actif = t[0] === themeActuel();
+        box.append(h('button', { class: 'sec', type: 'button', 'aria-pressed': String(actif), onclick: function () { appliquerTheme(t[0]); dessiner(); } },
+          h('i', { style: 'background:' + t[2] }), t[1] + (actif ? ' ✔' : '')));
+      });
+    }
+    dessiner();
+    modal('Thème', box, [{ label: 'Fermer' }]);
+  }
+  function ouvrirMenu() {
+    var ov = h('div', { class: 'tiroir-fond', onclick: function (e) { if (e.target === ov) ov.remove(); } });
+    function item(txt, fn) { return h('button', { type: 'button', text: txt, onclick: function () { ov.remove(); fn(); } }); }
+    ov.append(h('nav', { class: 'tiroir', 'aria-label': 'Menu' },
+      item('ℹ️ À propos', function () { location.hash = '#/apropos'; }),
+      item('🎨 Thème', themeMenu)));
+    document.body.append(ov);
+  }
+
   /* ---------- vues ---------- */
   function header() {
+    var accueil = !/^#\/fiche\//.test(location.hash);
     return h('header', null,
-      h('div', null, h('h1', { text: 'EBWA_COTES' }), h('p', { text: S.profil.etablissement + ' · ' + VERSION })),
+      accueil && h('button', { class: 'burger', type: 'button', 'aria-label': 'Ouvrir le menu', onclick: ouvrirMenu, text: '☰' }),
+      h('div', { class: 'titre' }, h('h1', { text: 'EBWA_COTES' }), h('p', { text: S.profil.etablissement + ' · ' + VERSION })),
       h('button', { class: 'ghost', type: 'button', onclick: profilForm, text: '👤 ' + (S.profil.nom || 'Mes infos') }));
   }
 
@@ -289,8 +322,7 @@
         stat(Object.keys(classes).length, 'classe(s)'),
         stat(archivees.length, 'archivée(s)')),
       h('button', { class: 'pri big', type: 'button', onclick: function () { ficheForm(null); }, text: '➕ Créer une nouvelle fiche' }),
-      h('button', { class: 'sec big2', type: 'button', onclick: backupMenu, text: '💾 Sauvegarde et restauration' }),
-      h('button', { class: 'sec big2', type: 'button', onclick: function () { location.hash = '#/apropos'; }, text: 'ℹ️ À propos' }));
+      h('button', { class: 'sec big2', type: 'button', onclick: backupMenu, text: '💾 Sauvegarde et restauration' }));
 
     var search = h('input', { type: 'search', class: 'search', placeholder: '🔎 Rechercher (cours, classe, titulaire…)', value: ui.q });
     search.addEventListener('input', function () { ui.q = search.value; renderList(); });
@@ -788,7 +820,7 @@
     function point(n, t) { return h('li', null, h('b', { text: n + ' : ' }), t); }
     return h('main', { class: 'apropos' },
       h('article', null,
-        h('img', { src: 'photo-serge.jpg?v=31', alt: 'Ir Serge FALANKA', width: '720', height: '960' }),
+        h('img', { src: 'photo-serge.jpg?v=32', alt: 'Ir Serge FALANKA', width: '720', height: '960' }),
         h('h2', { text: 'À PROPOS DU CONCEPTEUR ET DE L’APPLICATION' }),
         h('p', null, h('b', { text: 'Concepteur : Ir Serge FALANKA' })),
         p('Cette application est conçue et développée par Ir Serge FALANKA, ingénieur concepteur et développeur congolais, évoluant en République démocratique du Congo (RDC), dans la province du Kwilu, territoire d’Idiofa.'),
@@ -840,6 +872,7 @@
     importBuffer: importBuffer, addEleves: addEleves, sumMax: sumMax };
   async function start() {
     try {
+      appliquerTheme(themeActuel());
       await D.open();
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
       await loadAll();
