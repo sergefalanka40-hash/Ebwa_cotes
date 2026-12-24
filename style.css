@@ -211,3 +211,12 @@ header img.logo{width:44px;height:44px;flex:none}
 .mdp input{flex:1;min-width:0;width:100%;margin:0}
 .verrou .mdp input{padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font-size:16px}
 .mdp button.oeil,.verrou .mdp button.oeil{width:auto;margin:0;font-size:13px;white-space:nowrap}
+.card.fiche{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.card.fiche>div{flex:1;min-width:0;overflow-wrap:break-word}
+.fiche button.points{background:transparent;color:var(--ink);font-size:24px;min-width:44px;min-height:44px;padding:0}
+.tiroir hr{border:0;border-top:1px solid var(--line)}
+.tiroir-fond.bas{display:flex;align-items:flex-end;justify-content:center}
+.feuille{width:100%;max-width:480px;max-height:90vh;overflow:auto;background:var(--card);border-radius:16px 16px 0 0;padding:14px 8px}
+.feuille b{display:block;padding:0 12px 6px}
+.feuille button{display:block;width:100%;text-align:left;background:transparent;color:var(--ink);font-size:17px}
+.feuille button.suppr{color:var(--bad)}

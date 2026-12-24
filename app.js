@@ -367,6 +367,10 @@
     var ov = h('div', { class: 'tiroir-fond', onclick: function (e) { if (e.target === ov) ov.remove(); } });
     function item(txt, fn) { return h('button', { type: 'button', text: txt, onclick: function () { ov.remove(); fn(); } }); }
     ov.append(h('nav', { class: 'tiroir', 'aria-label': 'Menu' },
+      item('💾 Sauvegarde et restauration', backupMenu),
+      item('📚 Fiches (' + S.fiches.filter(function (f) { return !f.archive; }).length + ')', function () { ui.arch = false; render(); }),
+      item('🗂️ Anciennes fiches (' + S.fiches.filter(function (f) { return f.archive; }).length + ')', function () { ui.arch = true; render(); }),
+      h('hr'),
       item('ℹ️ À propos', function () { location.hash = '#/apropos'; }),
       item('🎨 Thème', themeMenu),
       item(lireMdp() ? '🔒 Modifier le mot de passe' : '🔒 Mot de passe', mdpMenu)));
@@ -404,16 +408,13 @@
         stat(S.fiches.length, 'fiche(s) créée(s)'),
         stat(Object.keys(classes).length, 'classe(s)'),
         stat(archivees.length, 'archivée(s)')),
-      h('button', { class: 'pri big', type: 'button', onclick: function () { ficheForm(null); }, text: '➕ Créer une nouvelle fiche' }),
-      h('button', { class: 'sec big2', type: 'button', onclick: backupMenu, text: '💾 Sauvegarde et restauration' }));
+      h('button', { class: 'pri big', type: 'button', onclick: function () { ficheForm(null); }, text: '➕ Créer une nouvelle fiche' }));
 
     var search = h('input', { type: 'search', class: 'search', placeholder: '🔎 Rechercher (cours, classe, titulaire…)', value: ui.q });
     search.addEventListener('input', function () { ui.q = search.value; renderList(); });
-    var tabs = h('div', { class: 'tabs' },
-      h('button', { class: ui.arch ? 'sec' : 'pri', type: 'button', text: 'Fiches (' + actives.length + ')', onclick: function () { ui.arch = false; render(); } }),
-      h('button', { class: ui.arch ? 'pri' : 'sec', type: 'button', text: 'Anciennes fiches (' + archivees.length + ')', onclick: function () { ui.arch = true; render(); } }));
     var holder = h('div', { id: 'liste' });
-    main.append(tabs, search, holder);
+    if (ui.arch) main.append(h('h2', { text: 'Anciennes fiches' }), h('button', { class: 'sec big2', type: 'button', text: '← Retour aux fiches', onclick: function () { ui.arch = false; render(); } }));
+    main.append(search, holder);
 
     function renderList() {
       var qq = norm(ui.q);
@@ -435,18 +436,47 @@
 
   function card(f) {
     return h('article', { class: 'card fiche' + (f.archive ? ' arch' : '') },
-      h('h3', { text: f.cours }),
-      h('div', { class: 'meta' },
-        h('span', { text: '🏫 ' + f.classe }), h('span', { text: '📅 ' + f.annee }),
-        h('span', { text: '👤 ' + (f.titulaire || '—') }), h('span', { text: '👥 ' + effectif(f) + ' élève(s)' })),
-      h('div', { class: 'date', text: 'Modifiée le ' + fmtDate(f.updatedAt) }),
-      h('div', { class: 'acts' },
-        h('button', { class: 'pri', type: 'button', text: 'Ouvrir', onclick: function () { location.hash = '#/fiche/' + f.id; } }),
-        h('button', { class: 'sec', type: 'button', text: 'Modifier', onclick: function () { ficheForm(f); } }),
-        h('button', { class: 'sec', type: 'button', text: 'Renommer', onclick: function () { renameFiche(f); } }),
-        h('button', { class: 'sec', type: 'button', text: 'Dupliquer', onclick: function () { duplicateFiche(f); } }),
-        h('button', { class: 'sec', type: 'button', text: f.archive ? 'Restaurer' : 'Archiver', onclick: function () { archiveFiche(f); } }),
-        h('button', { class: 'danger', type: 'button', text: 'Supprimer', onclick: function () { deleteFiche(f); } })));
+      h('div', null, h('h3', { text: f.cours }), h('div', { class: 'meta' }, h('span', { text: '🏫 ' + f.classe }))),
+      h('button', { class: 'points', type: 'button', 'aria-label': 'Actions de la fiche ' + f.cours, text: '⋮', onclick: function () { menuFiche(f); } }));
+  }
+  function menuFiche(f) {
+    var ov = h('div', { class: 'tiroir-fond bas', onclick: function (e) { if (e.target === ov) ov.remove(); } });
+    function item(txt, fn, cls) { return h('button', { type: 'button', class: cls || '', text: txt, onclick: function () { ov.remove(); fn(); } }); }
+    ov.append(h('nav', { class: 'feuille', 'aria-label': 'Actions' },
+      h('b', { text: f.cours + ' — ' + f.classe }),
+      item('📂 Ouvrir', function () { location.hash = '#/fiche/' + f.id; }),
+      item('✏️ Modifier', function () { ficheForm(f); }),
+      item('🔤 Renommer', function () { renameFiche(f); }),
+      item('📄 Dupliquer', function () { duplicateFiche(f); }),
+      item(f.archive ? '↩️ Restaurer' : '🗄️ Archiver', function () { archiveFiche(f); }),
+      item('ℹ️ Propriétés', function () { proprietes(f); }),
+      item('🗑️ Supprimer', function () { deleteFiche(f); }, 'suppr')));
+    document.body.append(ov);
+  }
+  /* Réussite : au moins 50 % du maximum des colonnes déjà cotées. Abandons et exclus : mention dans la colonne OBS. */
+  async function proprietes(f) {
+    var R = {}; (await D.byFiche(f.id)).forEach(function (r) { R[r.eleveId] = r; });
+    var l = listeOf(f), eleves = l ? l.eleves : [], ex2 = f.examen2 !== false;
+    var cols = ['p1', 'p2', 'e1', 'p3', 'p4'].concat(ex2 ? ['e2'] : []);
+    var faites = cols.filter(function (k) { return eleves.some(function (e) { return R[e.id] && typeof R[e.id][k] === 'number'; }); });
+    var max = faites.reduce(function (n, k) { return n + f.maxima[k]; }, 0);
+    var reussites = 0, echecs = 0, abandons = 0, exclus = 0, nonCotes = 0;
+    eleves.forEach(function (e) {
+      var r = R[e.id] || {}, obs = norm(r.obs);
+      if (/abandon/.test(obs)) { abandons++; return; }
+      if (/exclu/.test(obs)) { exclus++; return; }
+      var notes = faites.filter(function (k) { return typeof r[k] === 'number'; });
+      if (!notes.length) { nonCotes++; return; }
+      var total = notes.reduce(function (n, k) { return n + r[k]; }, 0);
+      if (total >= max / 2) reussites++; else echecs++;
+    });
+    function row(a, b) { return h('div', { class: 'kv' }, h('span', { text: a }), h('b', { text: String(b) })); }
+    modal('Propriétés — ' + f.cours, h('div', null,
+      row('Classe', f.classe), row('Année scolaire', f.annee), row('Titulaire du cours', f.titulaire || '—'),
+      row('Dernière modification', fmtDate(f.updatedAt)), row('Effectif des élèves', effectif(f)),
+      row('Réussites', reussites), row('Échecs', echecs), row('Abandons', abandons), row('Exclus', exclus), row('Non cotés', nonCotes),
+      h('p', { text: 'Réussite à partir de 50 % des colonnes déjà cotées' + (faites.length < cols.length ? ' (résultat provisoire)' : '') + '. Pour un abandon ou une exclusion, écrivez « Abandon » ou « Exclu » dans la colonne OBS de l’élève.' })),
+      [{ label: 'Fermer' }]);
   }
 
   function viewFiche(f) {
