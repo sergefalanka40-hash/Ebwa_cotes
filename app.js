@@ -308,7 +308,8 @@
     var accueil = !/^#\/fiche\//.test(location.hash);
     return h('header', null,
       accueil && h('button', { class: 'burger', type: 'button', 'aria-label': 'Ouvrir le menu', onclick: ouvrirMenu, text: '☰' }),
-      h('div', { class: 'titre' }, h('h1', { text: 'EBWA_COTES' }), h('p', { text: S.profil.etablissement + ' · ' + VERSION })),
+      h('img', { class: 'logo', src: 'icon-192.png', alt: '' }),
+      h('div', { class: 'titre' }, h('h1', { text: 'E-Cot' }), h('p', { text: S.profil.etablissement + ' · ' + VERSION })),
       h('button', { class: 'ghost', type: 'button', onclick: profilForm, text: '👤 ' + (S.profil.nom || 'Mes infos') }));
   }
 
@@ -625,7 +626,7 @@
     var data = { app: 'EBWA_COTES', format: 1, date: new Date().toISOString(),
       fiches: await D.all('fiches'), listes: await D.all('listes'), cotes: await D.all('cotes'), meta: await D.all('meta') };
     var d = new Date(), pad = function (n) { return String(n).padStart(2, '0'); };
-    var name = 'EBWA_COTES sauvegarde ' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.json';
+    var name = 'E-Cot sauvegarde ' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.json';
     EXP.download(new Blob([JSON.stringify(data)], { type: 'application/json' }), name);
     return name;
   }
@@ -639,7 +640,7 @@
         var data;
         try { data = JSON.parse(rd.result); } catch (e) { data = null; }
         if (!data || data.app !== 'EBWA_COTES' || !Array.isArray(data.fiches) || !Array.isArray(data.listes) || !Array.isArray(data.cotes)) {
-          status.className = 'okmsg bad'; status.textContent = 'Ce fichier n\'est pas une sauvegarde EBWA_COTES valide. Rien n\'a été modifié.'; file.value = ''; return;
+          status.className = 'okmsg bad'; status.textContent = 'Ce fichier n\'est pas une sauvegarde E-Cot valide. Rien n\'a été modifié.'; file.value = ''; return;
         }
         confirmBox('Restaurer cette sauvegarde ?',
           'Elle contient ' + data.fiches.length + ' fiche(s), ' + data.listes.length + ' liste(s) d\'élèves et ' + data.cotes.length + ' cote(s). Les données actuelles de cet appareil seront REMPLACÉES. Téléchargez d\'abord une copie de sécurité si vous hésitez.',
@@ -896,3 +897,4 @@
   }
   start();
 })();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');

@@ -200,3 +200,4 @@ button.burger{background:transparent;color:#fff;font-size:24px;padding:0;min-wid
 :root[data-couleur="brun"]{color-scheme:light;--pri:#7C4A2D;--pri2:#F2E8E1;--bg:#F8F5F2;--card:#FFFFFF;--ink:#1C2430;--mut:#5B6675;--line:#DCE2EA;--bad:#C62F26;--warn:#FFF7DF}
 :root[data-couleur="brun"] header{background:#3F2A1D}
 :root[data-couleur="brun"] table.cg thead tr.mxrow th{background:#D9D9D9;color:#111}
+header img.logo{width:44px;height:44px;flex:none}

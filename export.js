@@ -24,7 +24,7 @@ window.EXP = (function () {
   /* ---------------- Excel ---------------- */
   async function xlsx(m) {
     var cd = colDefs(m), wb = new ExcelJS.Workbook();
-    wb.creator = 'EBWA_COTES'; wb.created = new Date();
+    wb.creator = 'E-Cot'; wb.created = new Date();
     var ws = wb.addWorksheet('Fiche de cotation', {
       pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true,
         margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.6, header: 0.3, footer: 0.3 } }
@@ -97,7 +97,7 @@ window.EXP = (function () {
     });
     ws.views = [{ state: 'frozen', xSplit: 2, ySplit: MR }];
     ws.pageSetup.printTitlesRow = HR + ':' + MR;
-    ws.headerFooter.oddFooter = '&L&8EBWA_COTES&C&8' + (m.cours || '').replace(/&/g, '') + ' - ' + (m.classe || '').replace(/&/g, '') + '&R&8Page &P / &N';
+    ws.headerFooter.oddFooter = '&L&8E-Cot&C&8' + (m.cours || '').replace(/&/g, '') + ' - ' + (m.classe || '').replace(/&/g, '') + '&R&8Page &P / &N';
     var buf = await wb.xlsx.writeBuffer();
     return new Blob([buf], { type: MIME_X });
   }
