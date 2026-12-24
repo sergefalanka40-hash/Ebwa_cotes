@@ -74,7 +74,7 @@ window.EXP = (function () {
       cd.forEach(function (d, j) {
         var c = 4 + j, cell;
         if (!d.tot) {
-          cell = put(c, r[d.k] == null ? null : r[d.k]);
+          cell = put(c, r[d.k] == null ? null : r[d.k] === 'ABS' ? 'OBS' : r[d.k]);
           if (r[d.k] === 'ABS') cell.font = { name: 'Calibri', size: 10, italic: true, color: { argb: 'FF666666' } };
         } else {
           var f, res = r[d.k] == null ? '' : r[d.k];
@@ -130,7 +130,7 @@ window.EXP = (function () {
       return '<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="300"/></w:trPr>' + tc(wN, r.n, {}) + tc(wName, r.nom, { jc: 'left' }) + tc(wS, r.sexe || '', {}) +
         cd.map(function (d) {
           var v = r[d.k];
-          return tc(nW, v === 'ABS' ? 'ABS' : show(v), { b: d.tot, i: v === 'ABS', fill: d.tot ? 'F2F2F2' : '', color: low(d, v) ? 'C00000' : (v === 'ABS' ? '666666' : '') });
+          return tc(nW, v === 'ABS' ? 'OBS' : show(v), { b: d.tot, i: v === 'ABS', fill: d.tot ? 'F2F2F2' : '', color: low(d, v) ? 'C00000' : (v === 'ABS' ? '666666' : '') });
         }).join('') + tc(wO, r.obs || '', { jc: 'left', sz: 16 }) + '</w:tr>';
     }).join('');
     var b = '<w:tblBorders>' + ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(function (x) { return '<w:' + x + ' w:val="single" w:sz="4" w:space="0" w:color="000000"/>'; }).join('') + '</w:tblBorders>';
@@ -166,7 +166,7 @@ window.EXP = (function () {
     m.rows.forEach(function (r) {
       var tr = E('tr'); tr.append(E('td', null, r.n), E('td', 'nm', r.nom), E('td', null, r.sexe || ''));
       cd.forEach(function (d) {
-        var v = r[d.k], td = E('td', (d.tot ? 'tt ' : '') + (low(d, v) ? 'low' : '') + (v === 'ABS' ? ' abs' : ''), v === 'ABS' ? 'ABS' : show(v)); tr.append(td);
+        var v = r[d.k], td = E('td', (d.tot ? 'tt ' : '') + (low(d, v) ? 'low' : '') + (v === 'ABS' ? ' abs' : ''), v === 'ABS' ? 'OBS' : show(v)); tr.append(td);
       });
       tr.append(E('td', 'nm obs', r.obs || '')); tb.append(tr);
     });

@@ -670,15 +670,15 @@
   /* ================= COTES ================= */
   var KS = ['p1', 'p2', 'e1', 'p3', 'p4', 'e2'];
   function r2(x) { return Math.round(x * 100) / 100; }
-  function disp(v) { return v == null ? '' : String(v).replace('.', ','); }
+  function disp(v) { return v == null ? '' : v === 'ABS' ? 'OBS' : String(v).replace('.', ','); }
 
   /* Valide une saisie : renvoie {v} (null, 'ABS' ou nombre) ou {err}. */
   function parseCote(txt, max, dec) {
     var t = String(txt).trim();
     if (t === '') return { v: null };
-    if (/^(abs|a)$/i.test(t)) return { v: 'ABS' };
+    if (/^(obs|o|abs|a)$/i.test(t)) return { v: 'ABS' };
     t = t.replace(',', '.');
-    if (!/^-?\d+(\.\d+)?$/.test(t)) return { err: 'Saisissez un nombre (ou ABS).' };
+    if (!/^-?\d+(\.\d+)?$/.test(t)) return { err: 'Saisissez un nombre (ou OBS).' };
     var n = parseFloat(t);
     if (n < 0) return { err: 'Une cote ne peut pas être négative.' };
     if (n > max) return { err: 'Cote refusée : le maximum est ' + max + '.' };
@@ -719,7 +719,7 @@
         'Appuyez sur « 📥 Importer Excel » pour charger vos élèves depuis un fichier, ou sur « ➕ Ajouter un élève ». Leurs numéros et leurs noms apparaîtront ici automatiquement, avec une case à remplir pour chaque cote.'));
       return main;
     }
-    main.append(h('p', { class: 'hint', text: 'Vos cotes sont enregistrées automatiquement sur cet appareil. « Enregistrer la fiche » crée une copie Excel, Word ou PDF. ' + els.length + ' élève(s). Entrée ou ↓ : élève suivant (même colonne). ↑ : élève précédent. ABS : absence. La ligne grise sous les titres donne les maxima. Cote en rouge : moins de la moitié du maximum.' }));
+    main.append(h('p', { class: 'hint', text: 'Vos cotes sont enregistrées automatiquement sur cet appareil. « Enregistrer la fiche » crée une copie Excel, Word ou PDF. ' + els.length + ' élève(s). Entrée ou ↓ : élève suivant (même colonne). ↑ : élève précédent. OBS : observation. La ligne grise sous les titres donne les maxima. Cote en rouge : moins de la moitié du maximum.' }));
     var msg = h('span', { class: 'cmsg' }), msgT = null, last = null;
     function setMsg(t, err) {
       msg.textContent = t; msg.className = 'cmsg' + (err ? ' bad' : '');
@@ -813,9 +813,9 @@
       return h('button', { class: 'sec', type: 'button', text: txt, onmousedown: function (e) { e.preventDefault(); }, onclick: fn });
     }
     var bar = h('div', { class: 'ctools' },
-      tool('ABS', function () {
+      tool('OBS', function () {
         if (!last || last.dataset.k === 'obs') { setMsg('Touchez d\'abord une case de cote.', true); return; }
-        last.value = 'ABS'; if (commit(last)) go(last.dataset.k, +last.dataset.i + 1);
+        last.value = 'OBS'; if (commit(last)) go(last.dataset.k, +last.dataset.i + 1);
       }),
       tool('Effacer la case', function () {
         if (!last || last.dataset.k === 'obs') { setMsg('Touchez d\'abord une case de cote.', true); return; }
