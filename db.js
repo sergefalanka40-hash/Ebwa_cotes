@@ -50,6 +50,7 @@ window.DB = (function () {
     put: function (s, v) { return run(s, 'readwrite', function (o) { return o.put(v); }); },
     del: function (s, id) { return run(s, 'readwrite', function (o) { return o.delete(id); }); },
     byFiche: function (id) { return run('cotes', 'readonly', function (o) { return o.index('ficheId').getAll(id); }); },
+    clear: function (s) { return run(s, 'readwrite', function (o) { return o.clear(); }); },
     delByFiche: delByFiche
   };
 })();
