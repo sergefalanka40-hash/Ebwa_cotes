@@ -201,3 +201,9 @@ button.burger{background:transparent;color:#fff;font-size:24px;padding:0;min-wid
 :root[data-couleur="brun"] header{background:#3F2A1D}
 :root[data-couleur="brun"] table.cg thead tr.mxrow th{background:#D9D9D9;color:#111}
 header img.logo{width:44px;height:44px;flex:none}
+.form input+input{margin-top:8px}
+.verrou{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto}
+.verrou form{width:100%;max-width:320px;text-align:center}
+.verrou img{width:96px;height:96px}
+.verrou button{width:100%;margin-top:10px}
+.code{font-size:28px;font-weight:800;letter-spacing:3px;text-align:center;user-select:all}
