@@ -262,18 +262,18 @@
 
   /* ---------- menu ☰ et thèmes de couleur ---------- */
   var THEMES = [['vert', 'Vert', '#0f6b4f'], ['bleu', 'Bleu', '#1558a8'], ['violet', 'Violet', '#6b3fa0'], ['bordeaux', 'Bordeaux', '#8e2842'], ['ardoise', 'Gris ardoise', '#42525f'],
-    ['marine', 'Bleu marine', '#163A5F', '#2878B5'],
-    ['ciel', 'Bleu ciel', '#3182CE', '#3182CE'],
-    ['royal', 'Bleu royal', '#1D4ED8', '#1D4ED8'],
-    ['noir', 'Noir et blanc', '#000000', '#111111'],
-    ['noirbleu', 'Noir et bleu', '#0B0F19', '#2563EB'],
-    ['nuit', 'Bleu nuit', '#0F172A', '#1E3A8A'],
-    ['petrole', 'Bleu pétrole', '#0E4F5C', '#0E7490'],
-    ['emeraude', 'Émeraude', '#065F46', '#047857'],
-    ['indigo', 'Indigo', '#312E81', '#4338CA'],
-    ['prune', 'Prune', '#4A1D4F', '#7E2A84'],
-    ['rouge', 'Rouge académique', '#7F1D1D', '#B91C1C'],
-    ['brun', 'Brun café', '#3F2A1D', '#7C4A2D']];
+    ['marine', 'Bleu marine', '#163A5F'],
+    ['ciel', 'Bleu ciel', '#3182CE'],
+    ['royal', 'Bleu royal', '#1D4ED8'],
+    ['noir', 'Noir et blanc', '#000000'],
+    ['noirbleu', 'Bleu vif', '#2563EB'],
+    ['nuit', 'Bleu nuit', '#0F172A'],
+    ['petrole', 'Bleu pétrole', '#0E4F5C'],
+    ['emeraude', 'Émeraude', '#065F46'],
+    ['indigo', 'Indigo', '#312E81'],
+    ['prune', 'Prune', '#4A1D4F'],
+    ['rouge', 'Rouge académique', '#7F1D1D'],
+    ['brun', 'Brun café', '#3F2A1D']];
   function themeActuel() { try { return localStorage.getItem('ebwa-couleur') || 'vert'; } catch (e) { return 'vert'; } }
   function appliquerTheme(id) {
     var t = THEMES.find(function (x) { return x[0] === id; }) || THEMES[0];

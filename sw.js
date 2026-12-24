@@ -1,7 +1,7 @@
 'use strict';
-var CACHE = 'e-cot-5';
-var FILES = ['./', 'index.html', 'style.css?v=39', 'exceljs.min.js?v=32', 'jszip.min.js?v=32', 'xlsx.full.min.js?v=32',
-  'db.js?v=32', 'export.js?v=36', 'app.js?v=39', 'photo-serge.jpg?v=32', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-192-maskable.png', 'icon-512-maskable.png'];
+var CACHE = 'e-cot-6';
+var FILES = ['./', 'index.html', 'style.css?v=40', 'exceljs.min.js?v=32', 'jszip.min.js?v=32', 'xlsx.full.min.js?v=32',
+  'db.js?v=32', 'export.js?v=36', 'app.js?v=40', 'photo-serge.jpg?v=32', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-192-maskable.png', 'icon-512-maskable.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return Promise.allSettled(FILES.map(function (f) { return c.add(f); })); }));
   self.skipWaiting();
