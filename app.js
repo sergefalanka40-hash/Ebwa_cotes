@@ -302,23 +302,36 @@
     return Array.from(new Uint8Array(b)).map(function (x) { return x.toString(16).padStart(2, '0'); }).join('');
   }
   function champMdp(ph) { return h('input', { type: 'password', placeholder: ph, 'aria-label': ph, autocomplete: 'off' }); }
+  /* Champ avec bouton pour voir ou cacher ce que l'on tape. */
+  function voir(inp) {
+    var b = h('button', { class: 'sec oeil', type: 'button', text: '👁 Afficher', 'aria-pressed': 'false', onclick: function () {
+      var montrer = inp.type === 'password';
+      inp.type = montrer ? 'text' : 'password';
+      b.textContent = montrer ? '🙈 Masquer' : '👁 Afficher';
+      b.setAttribute('aria-pressed', String(montrer));
+    } });
+    return h('div', { class: 'mdp' }, inp, b);
+  }
   function verrouiller() {
     if (!lireMdp() || document.querySelector('.verrou')) return;
-    var mdp = champMdp('Mot de passe'), err = h('div', { class: 'err' }), secours = false;
+    var mdp = champMdp('Mot de passe'), err = h('div', { class: 'err' }), secours = false, modifier = false;
     var autres = Array.from(document.body.children);
     var oublie = h('button', { class: 'sec', type: 'button', text: 'Mot de passe oublié ?', onclick: function () {
       secours = true; mdp.type = 'text'; mdp.value = ''; mdp.placeholder = 'Code de secours'; err.textContent = ''; mdp.focus();
     } });
     var form = h('form', { class: 'form' }, h('img', { src: 'icon-192.png', alt: '' }), h('h2', { text: 'E-Cot est verrouillé' }),
-      mdp, err, h('button', { class: 'pri', type: 'submit', text: 'Déverrouiller' }), oublie);
+      voir(mdp), err, h('button', { class: 'pri', type: 'submit', text: 'Déverrouiller' }),
+      h('button', { class: 'sec', type: 'button', text: 'Modifier le mot de passe', onclick: function () { modifier = true; form.requestSubmit(); } }), oublie);
     var ecran = h('div', { class: 'verrou', role: 'dialog', 'aria-modal': 'true' }, form);
     form.addEventListener('submit', async function (ev) {
       ev.preventDefault();
+      var puisModifier = modifier; modifier = false;
       var m = lireMdp(), saisi = secours ? mdp.value.trim().toUpperCase() : mdp.value;
       if (m && await empreinte(m.sel, saisi) !== (secours ? m.secours : m.hash)) { err.textContent = secours ? 'Code de secours incorrect.' : 'Mot de passe incorrect.'; mdp.value = ''; return; }
       if (secours) { localStorage.removeItem(CLE_MDP); toast('Verrou retiré : créez un nouveau mot de passe dans le menu'); }
       autres.forEach(function (x) { x.inert = false; });
       ecran.remove();
+      if (puisModifier && !secours) mdpMenu();
     });
     autres.forEach(function (x) { x.inert = true; });
     document.body.append(ecran);
@@ -341,7 +354,7 @@
     var boutons = [{ label: 'Annuler' }];
     if (m) boutons.push({ label: 'Retirer', cls: 'danger', fn: async function () { await verifier(); localStorage.removeItem(CLE_MDP); toast('Mot de passe retiré'); } });
     boutons.push({ label: m ? 'Modifier' : 'Activer', cls: 'pri', fn: async function () { await verifier(); await enregistrerMdp(n1, n2); } });
-    modal(m ? 'Modifier le mot de passe' : 'Créer un mot de passe', h('div', { class: 'form' }, m && ancien, n1, n2), boutons);
+    modal(m ? 'Modifier le mot de passe' : 'Créer un mot de passe', h('div', { class: 'form' }, m && voir(ancien), voir(n1), voir(n2)), boutons);
   }
   /* Verrouille quand on quitte l'application, sauf pendant le choix d'un fichier à importer. */
   document.addEventListener('click', function (e) { if (e.target.type === 'file') choixFichier = true; }, true);
@@ -356,7 +369,7 @@
     ov.append(h('nav', { class: 'tiroir', 'aria-label': 'Menu' },
       item('ℹ️ À propos', function () { location.hash = '#/apropos'; }),
       item('🎨 Thème', themeMenu),
-      item('🔒 Mot de passe', mdpMenu)));
+      item(lireMdp() ? '🔒 Modifier le mot de passe' : '🔒 Mot de passe', mdpMenu)));
     document.body.append(ov);
   }
 
