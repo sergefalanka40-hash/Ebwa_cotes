@@ -20,7 +20,7 @@
   }
   function toNum(v) { var n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : n; }
   function sumMax(m, ex2) { var t1 = m.p1 + m.p2 + m.e1, t2 = m.p3 + m.p4 + (ex2 ? m.e2 : 0); return { t1: t1, t2: t2, tg: t1 + t2 }; }
-  var VERSION = 'v2.1';
+  var VERSION = 'v3.0';
 
   function h(tag, attrs) {
     var e = document.createElement(tag), k, v;
@@ -87,6 +87,11 @@
   async function loadAll() {
     var r = await Promise.all([D.all('fiches'), D.all('listes'), D.get('meta', 'profil')]);
     S.fiches = r[0]; S.listes = r[1];
+    /* Migration v2.3 : les fiches enregistrées par la v2.1 avec « pas d'examen au 2e semestre » (valeur par défaut d'alors) retrouvent l'examen. */
+    for (var i = 0; i < S.fiches.length; i++) {
+      var fm = S.fiches[i];
+      if (fm.examen2 === false && !fm.ex2v22) { fm.examen2 = true; fm.ex2v22 = true; await D.put('fiches', fm); }
+    }
     S.profil = Object.assign({}, DEF_PROFIL, (r[2] && r[2].valeur) || {});
   }
   async function refresh() { await loadAll(); await render(); }
@@ -145,7 +150,7 @@
 
     var maxBox = h('div', { class: 'maxg' }), M = {}, e2w = null;
     var ex = h('input', { type: 'checkbox' });
-    ex.checked = !!v.examen2;
+    ex.checked = v.examen2 !== false;
     ['p1', 'p2', 'e1', 'p3', 'p4', 'e2'].forEach(function (k) {
       M[k] = h('input', { type: 'text', inputmode: 'decimal', value: String(v.maxima[k]) });
       M[k].addEventListener('input', refreshTot);
@@ -192,7 +197,7 @@
             await D.put('listes', l); listeId = l.id;
           }
           var nf = { id: uid(), cours: cours, classe: classe, annee: annee, etablissement: F.etab.value.trim(),
-            titulaire: F.tit.value.trim(), listeId: listeId, maxima: m, examen2: ex.checked, decimales: dec.checked, archive: false, createdAt: now, updatedAt: now };
+            titulaire: F.tit.value.trim(), listeId: listeId, maxima: m, examen2: ex.checked, ex2v22: true, decimales: dec.checked, archive: false, createdAt: now, updatedAt: now };
           await D.put('fiches', nf);
           await loadAll(); location.hash = '#/fiche/' + nf.id; await render(); toast('Fiche créée : importez ou ajoutez vos élèves');
           return;
@@ -215,7 +220,7 @@
             if (bad.length) throw new Error('Modification refusée, aucune cote n\'a été effacée : ' + bad.join(' ; ') + '. Corrigez d\'abord ces cotes.');
           }
           f.cours = cours; f.classe = classe; f.annee = annee; f.etablissement = F.etab.value.trim();
-          f.titulaire = F.tit.value.trim(); f.maxima = m; f.examen2 = ex.checked; f.decimales = dec.checked; f.updatedAt = now;
+          f.titulaire = F.tit.value.trim(); f.maxima = m; f.examen2 = ex.checked; f.ex2v22 = true; f.decimales = dec.checked; f.updatedAt = now;
           if (nbCotes === 0) f.listeId = sel.value;
           await D.put('fiches', f);
         }
@@ -283,7 +288,8 @@
         stat(S.fiches.length, 'fiche(s) créée(s)'),
         stat(Object.keys(classes).length, 'classe(s)'),
         stat(archivees.length, 'archivée(s)')),
-      h('button', { class: 'pri big', type: 'button', onclick: function () { ficheForm(null); }, text: '➕ Créer une nouvelle fiche' }));
+      h('button', { class: 'pri big', type: 'button', onclick: function () { ficheForm(null); }, text: '➕ Créer une nouvelle fiche' }),
+      h('button', { class: 'sec big2', type: 'button', onclick: backupMenu, text: '💾 Sauvegarde et restauration' }));
 
     var search = h('input', { type: 'search', class: 'search', placeholder: '🔎 Rechercher (cours, classe, titulaire…)', value: ui.q });
     search.addEventListener('input', function () { ui.q = search.value; renderList(); });
@@ -328,7 +334,7 @@
   }
 
   function viewFiche(f) {
-    var l = listeOf(f), ex2 = !!f.examen2, t = sumMax(f.maxima, ex2);
+    var l = listeOf(f), ex2 = f.examen2 !== false, t = sumMax(f.maxima, ex2);
     function row(a, b) { return h('div', { class: 'kv' }, h('span', { text: a }), h('b', { text: b })); }
     var heads = ['1ère P', '2ème P', 'EXAM', 'TOT'], vals = [f.maxima.p1, f.maxima.p2, f.maxima.e1, t.t1];
     heads.push('3ème P', '4ème P'); vals.push(f.maxima.p3, f.maxima.p4);
@@ -522,6 +528,100 @@
       search, holder);
   }
 
+  /* ================= ENREGISTRER LA FICHE (Excel, Word, PDF) ================= */
+  async function modelOf(f) {
+    var l = listeOf(f), R = {}, ex2 = f.examen2 !== false;
+    (await D.byFiche(f.id)).forEach(function (r) { R[r.eleveId] = r; });
+    var rows = l.eleves.map(function (e, i) {
+      var r = R[e.id] || {}, t = totals(r, ex2);
+      function g(k) { return r[k] == null ? null : r[k]; }
+      return { n: i + 1, nom: nomComplet(e), sexe: e.sexe || '', p1: g('p1'), p2: g('p2'), e1: g('e1'), p3: g('p3'), p4: g('p4'), e2: ex2 ? g('e2') : null,
+        t1: t.t1, t2: t.t2, tg: t.tg, obs: r.obs || '' };
+    });
+    return { etab: f.etablissement, classe: f.classe, annee: f.annee, cours: f.cours, titulaire: f.titulaire, ex2: ex2,
+      maxima: f.maxima, mt: sumMax(f.maxima, ex2), rows: rows };
+  }
+  function printFiche(m) {
+    var old = document.getElementById('printzone'); if (old) old.remove();
+    var z = EXP.printNode(m);
+    document.body.append(z); document.body.classList.add('printing');
+    function done() { document.body.classList.remove('printing'); z.remove(); window.removeEventListener('afterprint', done); }
+    window.addEventListener('afterprint', done);
+    setTimeout(function () { window.print(); }, 200);
+  }
+  function exportMenu(f) {
+    var status = h('p', { class: 'okmsg' });
+    function opt(label, sub, kind) {
+      return h('button', { class: 'pri exb', type: 'button', onclick: async function () {
+        status.className = 'okmsg'; status.textContent = 'Préparation du fichier…';
+        try {
+          var m = await modelOf(f);
+          if (!m.rows.length) { status.className = 'okmsg bad'; status.textContent = 'Cette fiche n\'a aucun élève : importez ou ajoutez les élèves d\'abord.'; return; }
+          if (kind === 'pdf') { status.textContent = 'Ouverture de l\'impression : choisissez « Enregistrer au format PDF » ou une imprimante.'; printFiche(m); return; }
+          if (kind === 'xlsx' && !window.ExcelJS) throw new Error('Module Excel introuvable (exceljs.min.js manquant dans le dépôt GitHub).');
+          if (kind === 'docx' && !window.JSZip) throw new Error('Module Word introuvable (jszip.min.js manquant dans le dépôt GitHub).');
+          var blob = kind === 'xlsx' ? await EXP.xlsx(m) : await EXP.docx(m);
+          var name = EXP.fileName(m, kind);
+          EXP.download(blob, name);
+          status.textContent = '✔ Fichier enregistré : ' + name + ' — cherchez-le dans « Téléchargements » de votre téléphone.';
+        } catch (e) { status.className = 'okmsg bad'; status.textContent = 'Échec : ' + (e.message || e); }
+      } }, h('b', { text: label }), h('small', { text: sub }));
+    }
+    modal('Enregistrer la fiche', h('div', { class: 'form' },
+      h('p', { class: 'hint', text: 'Vos cotes sont déjà enregistrées automatiquement dans l\'application. Ici, vous créez une copie de la fiche dans un autre format, que vous pouvez envoyer ou imprimer.' }),
+      opt('📗 Excel (.xlsx)', 'Tableau avec formules, prêt à imprimer', 'xlsx'),
+      opt('📘 Word (.docx)', 'Document au modèle de la fiche officielle', 'docx'),
+      opt('📄 PDF / Imprimer', 'Format A4 paysage', 'pdf'),
+      status), [{ label: 'Fermer' }]);
+  }
+
+  /* ---------- sauvegarde complète de l'application ---------- */
+  async function makeBackup() {
+    var data = { app: 'EBWA_COTES', format: 1, date: new Date().toISOString(),
+      fiches: await D.all('fiches'), listes: await D.all('listes'), cotes: await D.all('cotes'), meta: await D.all('meta') };
+    var d = new Date(), pad = function (n) { return String(n).padStart(2, '0'); };
+    var name = 'EBWA_COTES sauvegarde ' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.json';
+    EXP.download(new Blob([JSON.stringify(data)], { type: 'application/json' }), name);
+    return name;
+  }
+  function backupMenu() {
+    var status = h('p', { class: 'okmsg' });
+    var file = h('input', { type: 'file', id: 'bkf', accept: '.json,application/json' });
+    file.addEventListener('change', function () {
+      var fl = file.files[0]; if (!fl) return;
+      var rd = new FileReader();
+      rd.onload = function () {
+        var data;
+        try { data = JSON.parse(rd.result); } catch (e) { data = null; }
+        if (!data || data.app !== 'EBWA_COTES' || !Array.isArray(data.fiches) || !Array.isArray(data.listes) || !Array.isArray(data.cotes)) {
+          status.className = 'okmsg bad'; status.textContent = 'Ce fichier n\'est pas une sauvegarde EBWA_COTES valide. Rien n\'a été modifié.'; file.value = ''; return;
+        }
+        confirmBox('Restaurer cette sauvegarde ?',
+          'Elle contient ' + data.fiches.length + ' fiche(s), ' + data.listes.length + ' liste(s) d\'élèves et ' + data.cotes.length + ' cote(s). Les données actuelles de cet appareil seront REMPLACÉES. Téléchargez d\'abord une copie de sécurité si vous hésitez.',
+          'Remplacer et restaurer', true, async function () {
+            var st = ['fiches', 'listes', 'cotes', 'meta'];
+            for (var i = 0; i < st.length; i++) { await D.clear(st[i]); }
+            for (var j = 0; j < data.fiches.length; j++) await D.put('fiches', data.fiches[j]);
+            for (j = 0; j < data.listes.length; j++) await D.put('listes', data.listes[j]);
+            for (j = 0; j < data.cotes.length; j++) await D.put('cotes', data.cotes[j]);
+            var meta = Array.isArray(data.meta) ? data.meta : [];
+            for (j = 0; j < meta.length; j++) await D.put('meta', meta[j]);
+            location.hash = '#/'; await refresh(); toast('Sauvegarde restaurée');
+          });
+        file.value = '';
+      };
+      rd.readAsText(fl);
+    });
+    modal('Sauvegarde et restauration', h('div', { class: 'form' },
+      h('p', { class: 'hint', text: 'Une sauvegarde contient toutes vos fiches, listes d\'élèves et cotes. Faites-en une régulièrement et conservez-la (WhatsApp, e-mail, ordinateur) : elle permet de tout retrouver si le téléphone est changé ou réinitialisé.' }),
+      h('button', { class: 'pri exb', type: 'button', onclick: async function () {
+        try { var n = await makeBackup(); status.className = 'okmsg'; status.textContent = '✔ Sauvegarde enregistrée : ' + n + ' — dans « Téléchargements ».'; }
+        catch (e) { status.className = 'okmsg bad'; status.textContent = 'Échec : ' + (e.message || e); }
+      } }, h('b', { text: '⬇️ Télécharger une sauvegarde' }), h('small', { text: 'Fichier .json avec toutes vos données' })),
+      h('label', { class: 'btn sec exb', for: 'bkf' }, h('b', { text: '⬆️ Restaurer une sauvegarde' }), h('small', { text: 'Choisir un fichier .json' })), file,
+      status), [{ label: 'Fermer' }]);
+  }
+
   /* ================= COTES ================= */
   var KS = ['p1', 'p2', 'e1', 'p3', 'p4', 'e2'];
   function r2(x) { return Math.round(x * 100) / 100; }
@@ -548,7 +648,7 @@
   }
 
   async function viewCotes(f) {
-    var l = listeOf(f), els = l.eleves, R = {}, ex2 = !!f.examen2, sm = sumMax(f.maxima, ex2);
+    var l = listeOf(f), els = l.eleves, R = {}, ex2 = f.examen2 !== false, sm = sumMax(f.maxima, ex2);
     var K = ex2 ? KS : KS.filter(function (k) { return k !== 'e2'; });
     (await D.byFiche(f.id)).forEach(function (r) { R[r.eleveId] = r; });
     function rec(e) {
@@ -562,6 +662,7 @@
       h('h2', { class: 'ft', text: 'FICHE DE COTATION' }),
       ent('ÉCOLE', f.etablissement), ent('CLASSE', f.classe + ' — ' + f.annee), ent('COURS', f.cours), ent('TITULAIRE', f.titulaire),
       h('div', { class: 'acts' },
+        h('button', { class: 'pri', type: 'button', text: '💾 Enregistrer la fiche (Excel, Word, PDF)', onclick: function () { exportMenu(f); } }),
         imp[0], imp[1],
         h('button', { class: 'pri', type: 'button', text: '➕ Ajouter un élève', onclick: function () { eleveForm(f, l, null); } }),
         h('button', { class: 'sec', type: 'button', text: '📋 Coller une liste', onclick: function () { pasteForm(f, l); } }),
@@ -573,7 +674,7 @@
         'Appuyez sur « 📥 Importer Excel » pour charger vos élèves depuis un fichier, ou sur « ➕ Ajouter un élève ». Leurs numéros et leurs noms apparaîtront ici automatiquement, avec une case à remplir pour chaque cote.'));
       return main;
     }
-    main.append(h('p', { class: 'hint', text: els.length + ' élève(s). Entrée ou ↓ : élève suivant (même colonne). ↑ : élève précédent. ABS : absence. Cote en rouge : moins de la moitié du maximum.' }));
+    main.append(h('p', { class: 'hint', text: 'Vos cotes sont enregistrées automatiquement sur cet appareil. « Enregistrer la fiche » crée une copie Excel, Word ou PDF. ' + els.length + ' élève(s). Entrée ou ↓ : élève suivant (même colonne). ↑ : élève précédent. ABS : absence. La ligne grise sous les titres donne les maxima. Cote en rouge : moins de la moitié du maximum.' }));
     var msg = h('span', { class: 'cmsg' }), msgT = null, last = null;
     function setMsg(t, err) {
       msg.textContent = t; msg.className = 'cmsg' + (err ? ' bad' : '');
@@ -582,13 +683,16 @@
     var cols = {}; K.forEach(function (k) { cols[k] = []; });
     var refs = [], obsIn = [];
 
-    function head(txt, mx, cls) { return h('th', { class: cls || '' }, txt, h('small', { text: 'MAX ' + mx })); }
-    var hr = [h('th', { text: 'N°' }), h('th', { class: 'lft nm', text: 'NOM & POST-NOM' }), h('th', { text: 'SEXE' }),
-      head('1ère P', f.maxima.p1, 's1'), head('2ème P', f.maxima.p2, 's1'), head('EXAM', f.maxima.e1, 's1'), head('TOT', sm.t1, 'tt'),
-      head('3ème P', f.maxima.p3, 's2'), head('4ème P', f.maxima.p4, 's2')];
-    if (ex2) hr.push(head('EXAM', f.maxima.e2, 's2'));
-    hr.push(head('TOT', sm.t2, 'tt'), head('TG', sm.tg, 'tt'), h('th', { text: 'OBS' }));
-    var thead = h('thead', null, h('tr', null, hr));
+    /* En-tête conforme à la fiche officielle : titres, puis ligne grise des maxima. */
+    var cDefs = [['1èrP', 'p1', 's1', f.maxima.p1], ['2èmP', 'p2', 's1', f.maxima.p2], ['EXAM', 'e1', 's1', f.maxima.e1], ['TOT', 't1', 'tt', sm.t1],
+      ['3èmP', 'p3', 's2', f.maxima.p3], ['4èmP', 'p4', 's2', f.maxima.p4]];
+    if (ex2) cDefs.push(['EXAM', 'e2', 's2', f.maxima.e2]);
+    cDefs.push(['TOT', 't2', 'tt', sm.t2], ['TG', 'tg', 'tt', sm.tg]);
+    var thead = h('thead', null,
+      h('tr', null, h('th', { rowspan: '2', text: 'N°' }), h('th', { rowspan: '2', class: 'lft nm', text: 'NOMS ET POST-NOMS' }),
+        h('th', { rowspan: '2', class: 'vert' }, h('span', { text: 'SEXE' })),
+        cDefs.map(function (d) { return h('th', { class: d[2], text: d[0] }); }), h('th', { rowspan: '2', text: 'OBS' })),
+      h('tr', { class: 'mxrow' }, cDefs.map(function (d) { return h('th', { class: 'mx ' + d[2], text: String(d[3]) }); })));
 
     function updRow(i) {
       var r = rec(els[i]), t = totals(r, ex2), ref = refs[i];
@@ -694,7 +798,7 @@
   }
 
   /* ---------- démarrage ---------- */
-  window.EBWA = { refresh: refresh, state: S, parseListe: parseListe, parseCote: parseCote, totals: totals,
+  window.EBWA = { modelOf: modelOf, refresh: refresh, state: S, parseListe: parseListe, parseCote: parseCote, totals: totals,
     importBuffer: importBuffer, addEleves: addEleves, sumMax: sumMax };
   async function start() {
     try {

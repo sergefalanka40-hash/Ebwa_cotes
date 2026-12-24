@@ -87,3 +87,44 @@ table.cg input.err{border-color:var(--bad);background:rgba(198,47,38,.14)}
 /* v2.1 : en-tête façon fiche papier */
 .feuille h2.ft{text-align:center;margin:0 0 10px;font-size:18px;letter-spacing:1px}
 .ent{padding:5px 0;border-bottom:1px dotted var(--line);font-size:15px}
+/* v2.4 : en-tête identique à la fiche officielle (titres + ligne grise des maxima) */
+table.cg thead tr:first-child th{height:38px;top:0}
+table.cg thead tr.mxrow th{top:38px;background:#d9d9d9;color:#111;font-size:14px;font-weight:700;padding:5px 3px;z-index:3}
+@media (prefers-color-scheme:dark){table.cg thead tr.mxrow th{background:#3a4640;color:#fff}}
+table.cg thead th{font-size:13px;color:var(--ink);font-weight:800}
+table.cg thead th.vert{width:34px;padding:4px 0}
+table.cg thead th.vert span{writing-mode:vertical-rl;transform:rotate(180deg);font-size:12px;display:inline-block}
+table.cg thead th.nm{vertical-align:middle}
+/* v2.4 : bouton d'import Excel bien visible (le champ fichier natif est caché) */
+.btn{display:inline-flex;align-items:center;font:inherit;font-size:14px;font-weight:600;border-radius:10px;padding:8px 12px;min-height:40px;cursor:pointer}
+.btn.pri{background:var(--pri);color:#fff}
+.btn.sec{background:var(--pri2);color:var(--pri)}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+/* v3.0 : enregistrer la fiche, sauvegarde, impression */
+button.big2{width:100%;margin:-4px 0 12px;font-size:15px}
+.exb{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;margin-top:10px;text-align:left;padding:12px 14px}
+.exb small{font-weight:400;opacity:.85;font-size:12px}
+label.btn.exb{display:flex}
+.okmsg{font-size:14px;font-weight:600;color:var(--pri);margin-top:12px}
+.okmsg.bad{color:var(--bad)}
+#printzone{display:none}
+@media print{
+  @page{size:A4 landscape;margin:8mm}
+  body.printing{background:#fff!important;color:#000!important;font-size:10pt}
+  body.printing #app,body.printing .ov,body.printing .toast{display:none!important}
+  body.printing #printzone{display:block}
+  #printzone h1{text-align:center;font:bold 15pt "Times New Roman",serif;margin:0 0 6px}
+  #printzone p{margin:2px 0;font:11pt "Times New Roman",serif}
+  #printzone table{border-collapse:collapse;width:100%;margin-top:6px;font:9.5pt "Times New Roman",serif}
+  #printzone th,#printzone td{border:1px solid #000;padding:1.5px 3px;text-align:center}
+  #printzone thead{display:table-header-group}
+  #printzone tr{page-break-inside:avoid}
+  #printzone thead th{background:#d9d9d9;font-weight:bold}
+  #printzone td.nm{text-align:left}
+  #printzone td.obs{font-size:8pt}
+  #printzone td.tt{font-weight:bold;background:#f2f2f2}
+  #printzone .low{color:#c00000}
+  #printzone .abs{font-style:italic;color:#555}
+  #printzone th.vert{width:14px}
+  #printzone th.vert span{writing-mode:vertical-rl;transform:rotate(180deg);font-size:8pt}
+}
