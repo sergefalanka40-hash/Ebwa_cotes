@@ -289,7 +289,8 @@
         stat(Object.keys(classes).length, 'classe(s)'),
         stat(archivees.length, 'archivée(s)')),
       h('button', { class: 'pri big', type: 'button', onclick: function () { ficheForm(null); }, text: '➕ Créer une nouvelle fiche' }),
-      h('button', { class: 'sec big2', type: 'button', onclick: backupMenu, text: '💾 Sauvegarde et restauration' }));
+      h('button', { class: 'sec big2', type: 'button', onclick: backupMenu, text: '💾 Sauvegarde et restauration' }),
+      h('button', { class: 'sec big2', type: 'button', onclick: function () { location.hash = '#/apropos'; }, text: 'ℹ️ À propos' }));
 
     var search = h('input', { type: 'search', class: 'search', placeholder: '🔎 Rechercher (cours, classe, titulaire…)', value: ui.q });
     search.addEventListener('input', function () { ui.q = search.value; renderList(); });
@@ -780,6 +781,43 @@
     return main;
   }
 
+  /* ================= À PROPOS ================= */
+  function viewApropos() {
+    function p(t) { return h('p', { text: t }); }
+    function titre(t) { return h('h3', { text: t }); }
+    function point(n, t) { return h('li', null, h('b', { text: n + ' : ' }), t); }
+    return h('main', { class: 'apropos' },
+      h('article', null,
+        h('img', { src: 'photo-serge.jpg?v=31', alt: 'Ir Serge FALANKA', width: '720', height: '960' }),
+        h('h2', { text: 'À PROPOS DU CONCEPTEUR ET DE L’APPLICATION' }),
+        h('p', null, h('b', { text: 'Concepteur : Ir Serge FALANKA' })),
+        p('Cette application est conçue et développée par Ir Serge FALANKA, ingénieur concepteur et développeur congolais, évoluant en République démocratique du Congo (RDC), dans la province du Kwilu, territoire d’Idiofa.'),
+        p('Il exerce actuellement les fonctions d’Assistant et de Chef de Section à l’ISIPA-IDIOFA. Il intervient également en qualité d’enseignant d’informatique à l’ITP Ebwa.'),
+        p('Passionné par les nouvelles technologies de l’information et de la communication (NTIC), il se spécialise dans la conception, l’analyse et le développement de solutions informatiques, notamment des applications de bureau (Desktop) et des applications mobiles.'),
+        p('Son approche professionnelle repose sur l’innovation technologique, la recherche de solutions adaptées aux besoins des utilisateurs et la transformation numérique des institutions et des organisations.'),
+        titre('Historique et évolution de l’application'),
+        p('La première version de cette application a été officiellement lancée le 1er septembre 2026. Elle s’inscrit dans une démarche de modernisation et d’amélioration des processus de gestion et de traitement des données scolaires.'),
+        p('Dans le cadre de son évolution continue, une nouvelle version a été développée et officiellement lancée le 24 décembre 2026. Cette mise à jour majeure introduit une fonctionnalité destinée à simplifier et à optimiser le travail des enseignants dans le traitement des résultats scolaires.'),
+        p('Désormais, au lieu de soumettre des fiches de cotation sous format papier pour leur exploitation manuelle, les enseignants peuvent utiliser des fiches de cotation électroniques. Les données introduites sont ensuite traitées automatiquement par l’application, notamment pour le calcul des points.'),
+        titre('Objectifs et valeur ajoutée de cette version'),
+        p('Cette nouvelle version poursuit plusieurs objectifs essentiels :'),
+        h('ul', null,
+          point('Automatisation des calculs', 'réduire les opérations manuelles grâce au traitement automatique des points.'),
+          point('Gain de temps', 'accélérer le processus de calcul des points.'),
+          point('Réduction des erreurs', 'limiter les risques d’erreurs liés aux calculs manuels.'),
+          point('Modernisation des pratiques pédagogiques', 'encourager l’adoption des outils numériques dans le travail quotidien des enseignants.'),
+          point('Efficacité professionnelle', 'mettre à la disposition du personnel enseignant un outil numérique fiable, pratique et adapté à ses besoins.')),
+        titre('Vision du concepteur'),
+        p('À travers cette réalisation, Ir Serge FALANKA entend contribuer à la modernisation du secteur éducatif par l’intégration de solutions numériques performantes.'),
+        p('Cette initiative traduit une conviction : le numérique doit être un levier de simplification du travail, d’amélioration de la qualité des services et de modernisation des institutions.'),
+        h('hr'),
+        p('Concepteur et développeur : Ir Serge FALANKA'),
+        p('Localisation : Idiofa, province du Kwilu, République démocratique du Congo.'),
+        h('p', null, 'Contact professionnel : ', h('a', { href: 'mailto:sergefalanka40@gmail.com', text: 'sergefalanka40@gmail.com' })),
+        p('Version actuelle : Mise à jour du 24 décembre 2026.')),
+      h('div', { class: 'retour' }, backTo('← Retour à l’accueil', '#/')));
+  }
+
   var renderTk = 0, lastHash = null;
   async function render() {
     var tk = ++renderTk;
@@ -790,10 +828,10 @@
       var f = S.fiches.find(function (x) { return x.id === m[1]; });
       if (f) view = m[2] === 'eleves' ? viewEleves(f) : m[2] === 'infos' ? viewFiche(f) : await viewCotes(f);
       else { location.hash = '#/'; return; }
-    } else view = viewDashboard();
+    } else view = location.hash === '#/apropos' ? viewApropos() : viewDashboard();
     if (tk !== renderTk) return;
     app.textContent = '';
-    app.append(header(), view);
+    if (location.hash === '#/apropos') app.append(view); else app.append(header(), view);
     if (lastHash !== location.hash) { window.scrollTo(0, 0); lastHash = location.hash; }
   }
 
