@@ -1,6 +1,6 @@
 'use strict';
-var CACHE = 'e-cot-7';
-var FILES = ["./", "index.html", "icon-192.png", "manifest.json", "style.css?v=40", "exceljs.min.js?v=32", "jszip.min.js?v=32", "xlsx.full.min.js?v=32", "db.js?v=32", "export.js?v=36", "app.js?v=40", "photo-serge.jpg?v=32", "icon-512.png", "icon-192-maskable.png", "icon-512-maskable.png"];
+var CACHE = 'e-cot-8';
+var FILES = ["./", "index.html", "icon-192.png", "manifest.json", "style.css?v=41", "exceljs.min.js?v=32", "jszip.min.js?v=32", "xlsx.full.min.js?v=32", "db.js?v=32", "export.js?v=36", "app.js?v=41", "photo-serge.jpg?v=32", "icon-512.png", "icon-192-maskable.png", "icon-512-maskable.png"];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
     /* 'reload' : on prend les fichiers sur le serveur, jamais dans la mémoire du navigateur.

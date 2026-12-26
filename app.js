@@ -20,7 +20,7 @@
   }
   function toNum(v) { var n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : n; }
   function sumMax(m, ex2) { var t1 = m.p1 + m.p2 + m.e1, t2 = m.p3 + m.p4 + (ex2 ? m.e2 : 0); return { t1: t1, t2: t2, tg: t1 + t2 }; }
-  var VERSION = 'v3.0';
+  var VERSION = 'v3.1';
 
   function h(tag, attrs) {
     var e = document.createElement(tag), k, v;
@@ -436,7 +436,8 @@
 
   function card(f) {
     return h('article', { class: 'card fiche' + (f.archive ? ' arch' : '') },
-      h('div', null, h('h3', { text: f.cours }), h('div', { class: 'meta' }, h('span', { text: '🏫 ' + f.classe }))),
+      h('button', { class: 'ouvrir', type: 'button', 'aria-label': 'Ouvrir la fiche ' + f.cours + ' ' + f.classe, onclick: function () { location.hash = '#/fiche/' + f.id; } },
+        h('h3', { text: f.cours }), h('div', { class: 'meta' }, h('span', { text: '🏫 ' + f.classe }))),
       h('button', { class: 'points', type: 'button', 'aria-label': 'Actions de la fiche ' + f.cours, text: '⋮', onclick: function () { menuFiche(f); } }));
   }
   function menuFiche(f) {
@@ -445,6 +446,7 @@
     ov.append(h('nav', { class: 'feuille', 'aria-label': 'Actions' },
       h('b', { text: f.cours + ' — ' + f.classe }),
       item('📂 Ouvrir', function () { location.hash = '#/fiche/' + f.id; }),
+      item('🖨️ Imprimer', function () { imprimerFiche(f); }),
       item('✏️ Modifier', function () { ficheForm(f); }),
       item('🔤 Renommer', function () { renameFiche(f); }),
       item('📄 Dupliquer', function () { duplicateFiche(f); }),
@@ -694,6 +696,13 @@
     function done() { document.body.classList.remove('printing'); z.remove(); window.removeEventListener('afterprint', done); }
     window.addEventListener('afterprint', done);
     setTimeout(function () { window.print(); }, 200);
+  }
+  async function imprimerFiche(f) {
+    try {
+      var m = await modelOf(f);
+      if (!m.rows.length) { toast('Cette fiche n\'a aucun élève : rien à imprimer.'); return; }
+      printFiche(m);
+    } catch (e) { toast('Impression impossible : ' + (e.message || e)); }
   }
   function exportMenu(f) {
     var status = h('p', { class: 'okmsg' });
