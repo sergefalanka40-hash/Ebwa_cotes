@@ -35,8 +35,9 @@ jobs:
           find . -maxdepth 1 -type f \( -name '*.html' -o -name '*.js' -o -name '*.css' -o -name '*.json' \
             -o -name '*.png' -o -name '*.jpg' -o -name '*.svg' -o -name '*.webp' \) -exec cp {} build/www/ \;
           for d in img images assets icons; do if [ -d "$d" ]; then cp -r "$d" build/www/; fi; done
+          rm -f build/www/sw.js   # inutile dans l'APK : les fichiers sont déjà sur le téléphone
           cd build/www
-          for f in $(grep -oE '(src|href)="[^"#:]+\.(js|css)' index.html | sed -E 's/^(src|href)="//'); do
+          for f in $(grep -oE '(src|href)="[^"#:]+\.(js|css)\b' index.html | sed -E 's/^(src|href)="//'); do
             test -f "$f" || { echo "::error::Fichier manquant dans le dépôt : $f"; exit 1; }
           done
           cat > android-bridge.js <<'JS'
@@ -134,6 +135,13 @@ jobs:
           }
           GRADLE
           sed -i "s/versionCode 1\b/versionCode ${{ github.run_number }}/" android/app/build.gradle
+          if [ -f www/icon-512.png ]; then
+            rm -rf android/app/src/main/res/mipmap-anydpi-v26
+            for d in android/app/src/main/res/mipmap-*; do
+              cp www/icon-512.png "$d/ic_launcher.png"
+              cp www/icon-512.png "$d/ic_launcher_round.png"
+            done
+          fi
           npx cap sync android
 
       - name: Fabriquer l'APK
